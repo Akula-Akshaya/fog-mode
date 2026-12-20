@@ -12,7 +12,7 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 | Uses AWS open-source tools or AWS services | Done in code | AWS SAM CLI (validate and build, shown in the video) and Lambda, API Gateway, DynamoDB, EventBridge, SNS in the template |
 | Public repository | Done | https://github.com/Akula-Akshaya/fog-mode |
 | Writeup (problem, build, where AWS fits) | Done | [WRITEUP.md](WRITEUP.md) |
-| Demo video, under 3 minutes, on YouTube | Video made, **upload pending** | [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4), about 2:05. Needs your YouTube login to upload as Unlisted |
+| Demo video, under 3 minutes, on YouTube | Uploaded as Unlisted: https://youtu.be/OeiYRqp_XUE (about 2:05). YouTube's copyright check was still running at upload time | Local copy: [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4) |
 | AI tools listed in the writeup | Done | Claude (Anthropic) through Claude Code, in [WRITEUP.md](WRITEUP.md) |
 | Submit through the event form before the deadline | **Team action** | Form link on the event page |
 
@@ -48,7 +48,7 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 
 ## Final steps for the team
 
-1. Upload `demo-video/FogWatch-demo.mp4` to YouTube as Unlisted, after watching it, and paste the link into the form.
+1. Watch the video at https://youtu.be/OeiYRqp_XUE, check the YouTube copyright status, and paste the link into the form.
 2. Complete the Builder Center student verification.
 3. Submit the form, with the repo link, the writeup, and the video link, before midnight IST.
 4. If the AWS account is activated later, deploy with `sam deploy --guided`, test the live API and the SNS email, then update this checklist.

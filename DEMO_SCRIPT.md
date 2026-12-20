@@ -43,4 +43,4 @@ The script builds the slides from `demo-video/frames`, generates narration with 
 
 ## YouTube upload
 
-Not done yet. The upload needs a signed-in YouTube account, and the video should be checked by a person before it is published as unlisted.
+Uploaded as **Unlisted**: https://youtu.be/OeiYRqp_XUE. Its audience is set to "not made for kids". Its title and description match the project. The copyright check was still running at upload time. The team should watch the video before submitting.
