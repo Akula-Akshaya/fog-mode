@@ -129,6 +129,57 @@ class WatchListPrivacyTests(unittest.TestCase):
         self.assertNotIn("latitude", body["watches"][0])
 
 
+class DuplicateAndKeyTests(unittest.TestCase):
+    """A place can only be on the list once, and writes need the owner key."""
+
+    KEY = "k" * 20
+
+    def setUp(self):
+        self.table = mock.MagicMock()
+        self.table.scan.return_value = {"Items": [{
+            "routeId": "123e4567-e89b-12d3-a456-426614174000", "label": "Home",
+            "latitude": Decimal("28.61"), "longitude": Decimal("77.23"), "thresholdMeters": Decimal("1000"),
+        }]}
+        self.env = mock.patch.dict(os.environ, {"ADMIN_KEY": self.KEY})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+
+    def create(self, lat, lon, key=KEY):
+        headers = {"x-admin-key": key} if key else {}
+        body = json.dumps({"label": "Work", "latitude": lat, "longitude": lon, "thresholdMeters": 1000})
+        event = {"requestContext": {"http": {"method": "POST"}}, "rawPath": "/api/watches",
+                 "headers": headers, "body": body}
+        with mock.patch.object(api, "_table", self.table):
+            return api.handler(event, None)
+
+    def test_same_place_is_rejected_with_409(self):
+        res = self.create(28.61, 77.23)
+        self.assertEqual(res["statusCode"], 409)
+        self.assertIn("already on your list", json.loads(res["body"])["error"])
+        self.table.put_item.assert_not_called()
+
+    def test_place_within_rounding_of_same_point_is_rejected(self):
+        self.assertEqual(self.create(28.610000001, 77.2300000001)["statusCode"], 409)
+
+    def test_a_different_place_is_accepted(self):
+        self.assertEqual(self.create(28.6150, 77.2300)["statusCode"], 201)
+        self.table.put_item.assert_called_once()
+
+    def test_wrong_or_missing_key_is_refused_and_writes_nothing(self):
+        for key in ("wrong", None):
+            res = self.create(19.07, 72.88, key=key)
+            self.assertEqual(res["statusCode"], 401, key)
+        self.table.put_item.assert_not_called()
+
+    def test_key_is_not_echoed_in_responses(self):
+        res = self.create(19.07, 72.88, key="wrong")
+        self.assertNotIn("wrong", res["body"])
+        res = self.create(19.07, 72.88)
+        self.assertNotIn(self.KEY, res["body"])
+
+
 class AssetRouteTests(unittest.TestCase):
     def test_allowed_image_is_served_as_base64_jpeg(self):
         res = api._asset("fog-winter-road.jpg")

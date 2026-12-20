@@ -6,7 +6,7 @@ Fog Watch is a visibility monitor. It does not know about trains, buses, routes 
 
 Built for the AWS Winter Hacks (WeMakeDevs x AWS Builder Center), theme: *Build for winter, run it on AWS.*
 
-**Status:** the code is tested locally (64 automated tests). The AWS stack is validated and builds, but **it has not been deployed**. The AWS account is blocked by organisation-level restrictions. See [DEPLOYMENT.md](DEPLOYMENT.md).
+**Status:** the code is tested locally (69 automated tests). The AWS stack is validated and builds, but **it has not been deployed**. The AWS account is blocked by organisation-level restrictions. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Features
 

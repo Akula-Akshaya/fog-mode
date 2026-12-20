@@ -111,8 +111,13 @@ def _create_watch(raw_body: str | None) -> dict[str, Any]:
         return _json(400, {"error": str(exc)})
 
     table = get_table()
-    if len(_scan_all(table)) >= fog.MAX_WATCHES:
+    existing = _scan_all(table)
+    if len(existing) >= fog.MAX_WATCHES:
         return _json(409, {"error": f"Limit of {fog.MAX_WATCHES} watch points reached."})
+    # Same place = same coordinates to 4 decimal places (about 11 m).
+    same_place = {(round(float(w["latitude"]), 4), round(float(w["longitude"]), 4)) for w in existing}
+    if (round(data["latitude"], 4), round(data["longitude"], 4)) in same_place:
+        return _json(409, {"error": "This place is already on your list."})
 
     item = fog.new_watch_item(data, created_at=datetime.now(timezone.utc).isoformat())
     table.put_item(Item=item)

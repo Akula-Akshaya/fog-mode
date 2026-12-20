@@ -22,7 +22,7 @@ Results from the latest run, on the current code:
 
 | Check | Result |
 |---|---|
-| Automated tests: `python -m unittest discover -s tests` | 64 tests, all pass: 34 validation/logic/API, 16 checker workflow, 14 product (forecast age, logs, list privacy, image route) |
+| Automated tests: `python -m unittest discover -s tests` | 69 tests, all pass: 34 validation/logic/API, 16 checker workflow, 14 product (forecast age, logs, list privacy, image route) |
 | Template: `sam validate --template-file template.yaml` | Valid SAM template |
 | Build: `sam build --template-file template.yaml --no-use-container` | Build succeeded (ApiFunction, CheckerFunction) |
 | Local run with live Open-Meteo data | Works: create, check, timeline, stale and no-data paths. A test place checked as Clear with a 4.7 km low |
@@ -45,7 +45,7 @@ Results from the latest run, on the current code:
 | Idea and impact | Visibility alerts for saved places, with a six-hour forecast timeline. Positioned as a visibility monitor, not a transport tool | Forecast-based, not observed; no transport data |
 | Built on AWS | SAM template for Lambda, API Gateway, DynamoDB, EventBridge, SNS; SAM validate and build pass | **Not deployed.** Account blocked |
 | Design and usability | Timeline against the user's limit; labelled forecasts with age; clear empty, error and no-data states | Mobile checked in browser emulation only |
-| Execution | 64 automated tests, including SNS failure and retry, concurrent runs, expired locks and deleted places. Local end-to-end run on live data | No cloud run. Tests use in-memory fakes |
+| Execution | 69 automated tests, including SNS failure and retry, concurrent runs, expired locks and deleted places. Local end-to-end run on live data | No cloud run. Tests use in-memory fakes |
 | Demo video | Real screenshots and real command output | **Out of date** (34 tests shown, earlier UI). Re-recording on hold |
 | Documentation | README, PRODUCT, DEPLOYMENT, FREE_HOSTING, WRITEUP all state what is and is not verified | — |
 

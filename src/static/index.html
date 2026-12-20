@@ -61,16 +61,16 @@
     /* ---------- Top bar ---------- */
     .topbar { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); background: rgba(10, 18, 32, .72); border-bottom: 1px solid var(--line); }
     .topbar .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; gap: 16px; }
-    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 650; letter-spacing: -.01em; font-size: var(--fs-md); }
+    .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 4px 8px 0; color: var(--text); text-decoration: none; font-weight: 650; letter-spacing: -.01em; font-size: var(--fs-md); }
     .brand svg { width: 28px; height: 28px; }
     .nav { display: flex; align-items: center; gap: 6px; }
-    .nav a.link { color: var(--muted); text-decoration: none; font-size: var(--fs-sm); padding: 8px 12px; border-radius: 999px; transition: color .2s, background .2s; }
+    .nav a.link { color: var(--muted); text-decoration: none; font-size: var(--fs-sm); padding: 12px 14px; border-radius: 999px; transition: color .2s, background .2s; }
     .nav a.link:hover { color: var(--text); background: rgba(255,255,255,.05); }
 
     /* ---------- Buttons ---------- */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      font: inherit; font-weight: 600; font-size: 14px; line-height: 1;
+      font: inherit; font-weight: 600; font-size: 14px; line-height: 1; min-height: 44px;
       padding: 12px 18px; border-radius: 999px; border: 1px solid transparent;
       text-decoration: none; cursor: pointer;
       transition: background .25s var(--ease), border-color .25s var(--ease), transform .2s var(--ease), color .2s;
@@ -83,7 +83,7 @@
     .btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.09); }
     .btn.danger { background: transparent; color: var(--risk); border-color: rgba(242,139,130,.35); }
     .btn.danger:hover:not(:disabled) { background: rgba(242,139,130,.1); }
-    .btn.small { padding: 8px 12px; font-size: var(--fs-sm); }
+    .btn.small { padding: 10px 14px; font-size: var(--fs-sm); }
 
     /* ---------- Hero ---------- */
     .hero { position: relative; overflow: hidden; isolation: isolate; min-height: min(92vh, 820px); display: flex; align-items: center; }
@@ -147,7 +147,8 @@
     .banner button { margin-left: auto; }
 
     /* ---------- Stats strip ---------- */
-    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(14,26,44,.5); }
+    .stats { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(14,26,44,.5); }
+    .stats-inner { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
     .stat { padding: 22px 24px; }
     .stat + .stat { border-left: 1px solid var(--line); }
     .stat b { display: block; font-size: var(--fs-xl); font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -175,7 +176,7 @@
       background: var(--midnight); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
       padding: 12px 14px; transition: border-color .2s, box-shadow .2s, background .2s;
     }
-    input::placeholder { color: #5f7388; }
+    input::placeholder { color: #7a8ea3; }
     input:hover { border-color: rgba(168,196,218,.4); }
     input:focus { border-color: var(--ice); outline: none; box-shadow: var(--focus); }
     input[aria-invalid="true"] { border-color: var(--risk); }
@@ -188,7 +189,7 @@
     .msg:empty { display: none; }
 
     details.owner { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px; }
-    details.owner summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); list-style: none; display: flex; align-items: center; gap: 8px; }
+    details.owner summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
     details.owner summary::-webkit-details-marker { display: none; }
     details.owner summary::before { content: "›"; display: inline-block; transition: transform .2s var(--ease); font-size: 18px; line-height: 1; }
     details.owner[open] summary::before { transform: rotate(90deg); }
@@ -254,7 +255,7 @@
 
     footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 28px 0 44px; color: var(--muted); font-size: var(--fs-xs); line-height: 1.75; }
     footer .wrap { display: grid; gap: 8px; }
-    footer a { color: var(--text-soft); }
+    footer a { color: var(--text-soft); display: inline-block; padding: 10px 0; }
 
     /* ---------- Motion ---------- */
     @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -278,11 +279,12 @@
       .hero h1 { font-size: 40px; }
       .cta .btn { flex: 1 1 auto; }
       .stat { padding: 16px 14px; }
-      .stat b { font-size: 22px; }
+      .stat b { font-size: 20px; }
       .stat span { font-size: 10px; letter-spacing: .06em; }
       .place { padding: 18px; }
       .place-body { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-      .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; text-align: left; }
+      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; text-align: left; }
+      .facts div:last-child { grid-column: 1 / -1; }
       .facts div { gap: 0; }
       .facts dd { font-size: 14px; }
       .gauge { width: 170px; }
@@ -332,12 +334,12 @@
         </div>
         <p class="fineprint">These are forecasts, not sensor readings. Fog Watch does not track trains, buses or traffic.</p>
       </div>
-      <aside class="preview" id="preview" aria-live="polite" aria-label="Most urgent place right now"></aside>
+      <aside class="preview" id="preview" aria-label="Most urgent place right now"></aside>
     </div>
   </section>
 
-  <section class="stats" aria-label="Summary" aria-live="polite">
-    <div class="wrap stats-inner" style="display:contents">
+  <section class="stats" aria-label="Summary">
+    <div class="wrap stats-inner">
       <div class="stat"><b id="stat-total">–</b><span>Places watched</span></div>
       <div class="stat"><b id="stat-risk">–</b><span>In fog risk now</span></div>
       <div class="stat"><b id="stat-checked">–</b><span>Last forecast check</span></div>
@@ -401,9 +403,9 @@
             <h2 id="list-title">Your places</h2>
             <p id="list-sub">Forecast visibility for the next six hours, in your time zone.</p>
           </div>
-          <button type="button" class="btn ghost small" id="refresh-btn">Refresh</button>
+          <button type="button" class="btn ghost small" id="refresh-btn" title="Forecasts are checked every 15 minutes. This reloads the saved results.">Reload list</button>
         </div>
-        <div id="list" class="places" aria-live="polite"></div>
+        <div id="list" class="places"></div>
       </section>
     </div>
   </main>
@@ -431,7 +433,11 @@
       const method = options.method || "GET";
       if (method !== "GET") {
         const key = keyInput.value.trim();
-        if (!key) throw new Error("Enter the admin key (Owner admin key, below the form) to change places.");
+        if (!key) {
+          const err = new Error("Enter the owner admin key to add or remove places.");
+          err.needsKey = true;
+          throw err;
+        }
         headers["X-Admin-Key"] = key;
       }
       let res;
@@ -580,7 +586,9 @@
 
     function placeCard(w, index) {
       const card = document.createElement("article");
-      card.className = "place " + (w.status === "risk" ? "is-risk" : w.status === "clear" ? "is-clear" : "");
+      // A stale status is not current, so it gets no risk or clear colouring.
+      const old = !!(w.checkedAt && w.isStale);
+      card.className = "place " + (old ? "" : w.status === "risk" ? "is-risk" : w.status === "clear" ? "is-clear" : "");
       card.style.setProperty("--i", index);
 
       const head = document.createElement("div");
@@ -593,7 +601,9 @@
       checked.textContent = w.checkedAt ? `Forecast checked ${fmtAgo(w.checkedAt)}` : "Not checked yet";
       if (w.checkedAt) checked.title = `Last checked ${fmtFull(w.checkedAt)} (your time zone)`;
       titleBox.append(title, checked);
-      head.append(titleBox, pill(w.status || "pending"));
+      const badge = old ? pill("no_data") : pill(w.status || "pending");
+      if (old) badge.textContent = "Out of date";
+      head.append(titleBox, badge);
 
       const body = document.createElement("div");
       body.className = "place-body";
@@ -648,6 +658,7 @@
         card.appendChild(stale);
       }
 
+      const hasPoints = (w.forecast || []).some((p) => p.visibilityM != null);
       const timeline = document.createElement("div");
       timeline.className = "timeline";
       const tHead = document.createElement("div");
@@ -661,7 +672,7 @@
       const s1 = document.createElement("span"); s1.textContent = first;
       const s2 = document.createElement("span"); s2.textContent = last;
       foot.append(s1, s2);
-      timeline.appendChild(foot);
+      if (hasPoints) timeline.appendChild(foot);
       const legend = document.createElement("div");
       legend.className = "legend";
       legend.innerHTML = `<span><i style="background:var(--clear)"></i>Above limit</span>
@@ -722,6 +733,12 @@
       box.append(kicker, h2, row);
     }
 
+    // Shown in the hero when the first load fails: no fake status, just the fact.
+    function renderPreviewUnavailable() {
+      $("preview").innerHTML = '<p class="kicker">Live from your places</p><h2>Forecasts unavailable</h2>' +
+        '<p class="preview-empty"><strong>Can\'t reach Fog Watch right now.</strong>Try again in a moment. Your places and their forecasts will show here once the page loads.</p>';
+    }
+
     function renderSummary(watches) {
       const risk = watches.filter((w) => w.status === "risk").length;
       $("stat-total").textContent = watches.length;
@@ -736,7 +753,7 @@
       const list = $("list");
       list.textContent = "";
       $("list-sub").textContent = watches.length
-        ? "Forecast visibility for the next six hours, in your time zone."
+        ? "Six-hour visibility forecast, checked every 15 minutes, in your time zone."
         : "Your saved places appear here, each with its own forecast.";
       if (!watches.length) {
         const empty = document.createElement("div");
@@ -779,7 +796,10 @@
         hideBanner();
       } catch (err) {
         showBanner(err.message, true);
-        if (!loadedOnce) $("list").textContent = "";
+        if (!loadedOnce) {
+          $("list").textContent = "";
+          renderPreviewUnavailable();
+        }
       }
     }
 
@@ -800,8 +820,15 @@
         await loadWatches();
       } catch (err) {
         showBanner(err.message);
+        if (err.needsKey) revealKeyField();
         button.disabled = false;
       }
+    }
+
+    // A write without a key: open the owner panel and put the cursor in its field.
+    function revealKeyField() {
+      document.querySelector("details.owner").open = true;
+      keyInput.focus();
     }
 
     function setMsg(text, kind) {
@@ -868,6 +895,7 @@
         await loadWatches();
       } catch (err) {
         setMsg(err.message, "err");
+        if (err.needsKey) revealKeyField();
       } finally {
         btn.disabled = false;
       }
