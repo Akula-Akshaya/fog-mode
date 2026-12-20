@@ -12,7 +12,7 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 | Uses AWS open-source tools or AWS services | Designed in code, **not deployed** | AWS SAM CLI (validate and build) and Lambda, API Gateway, DynamoDB, EventBridge, SNS in `template.yaml` |
 | Public repository | Done | https://github.com/Akula-Akshaya/fog-mode |
 | Writeup (problem, build, where AWS fits) | Done | [WRITEUP.md](WRITEUP.md) |
-| Demo video, under 3 minutes, on YouTube | Uploaded as Unlisted: https://youtu.be/OeiYRqp_XUE (about 2:05). **Predates the current changes** (its slides say 34 tests). YouTube's copyright check was still running at upload time | Local copy: [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4). Re-recording on hold |
+| Demo video, under 3 minutes, on YouTube | **v2 recorded locally**: [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4) (about 2:22), matching the current 62-test build. **Not yet uploaded.** The earlier Unlisted upload (https://youtu.be/OeiYRqp_XUE) shows 34 tests and an older UI, so it should be replaced, not submitted | Upload needs team approval. The earlier render is kept as [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4) |
 | AI tools listed in the writeup | Done | Claude (Anthropic) through Claude Code, in [WRITEUP.md](WRITEUP.md) |
 | Submit through the event form before the deadline | **Team action** | Form link on the event page |
 
@@ -51,8 +51,8 @@ Results from the latest run, on the current code:
 
 ## Final steps for the team
 
-1. Decide whether the existing video is good enough to submit as-is, given it shows 34 tests. If not, ask for a re-recording.
-2. Check the YouTube copyright status and paste the link into the form.
+1. Watch [`FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4). If it is right, approve uploading it to YouTube as Unlisted, and the team pastes the new link into the form.
+2. Check the YouTube copyright status of the uploaded video and paste the link into the form.
 3. Complete the Builder Center student verification.
 4. Submit the form, with the repo link, the writeup, and the video link, before midnight IST.
 5. If the AWS account is activated later, follow [DEPLOYMENT.md](DEPLOYMENT.md): deploy, test the live API and the SNS email, then update this checklist.

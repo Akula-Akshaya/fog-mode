@@ -10,3 +10,4 @@ __pycache__/
 # Secrets must never be committed
 *admin-key*
 samconfig.toml
+demo-video/work-v2/
