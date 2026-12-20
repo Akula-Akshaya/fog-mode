@@ -1,6 +1,6 @@
 # Fog Watch: demo script (under 3 minutes)
 
-**Current video: [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4)**, 1920×1080, about 2 minutes 22 seconds. It matches the current build: 62 tests, the public and admin split, forecast labels and age, the alert outbox and locks, and the not-deployed status.
+**Current video: https://youtu.be/Rv01Xa7SD5c** (Unlisted), local copy [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4), 1920×1080, about 2 minutes 23 seconds. It matches the current build: 62 tests, the public and admin split, forecast labels and age, the alert outbox and locks, and the not-deployed status.
 
 The earlier video, [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4), is kept unchanged for the record. It shows 34 tests and an older UI, so do not submit it.
 
@@ -49,4 +49,6 @@ The script builds the slides from `demo-video/frames` (`v2_desktop.png`, `v2_mob
 
 ## YouTube
 
-The earlier video was uploaded as Unlisted: https://youtu.be/OeiYRqp_XUE. **The v2 video has not been uploaded.** Uploading it is a public action and needs the team's approval. Its title and description should match the project.
+v2 is uploaded as **Unlisted**: https://youtu.be/Rv01Xa7SD5c. Title: "Fog Watch: visibility forecasts for places you leave from (AWS Winter Hacks demo)". Audience: not made for kids. The description states that the demo is a local run and the stack is not deployed.
+
+The earlier upload, https://youtu.be/OeiYRqp_XUE, is still Unlisted with its older "winter commute" title. It shows 34 tests and should not be linked from the submission.
