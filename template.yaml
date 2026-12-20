@@ -78,6 +78,12 @@ Resources:
             ApiId: !Ref HttpApi
             Method: GET
             Path: /
+        Assets:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /assets/{name}
         ListWatches:
           Type: HttpApi
           Properties:

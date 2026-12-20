@@ -1,6 +1,6 @@
 # Fog Watch: demo script (under 3 minutes)
 
-**Current video: https://youtu.be/Rv01Xa7SD5c** (Unlisted), local copy [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4), 1920×1080, about 2 minutes 23 seconds. It matches the current build: 62 tests, the public and admin split, forecast labels and age, the alert outbox and locks, and the not-deployed status.
+**Current video: https://youtu.be/Rv01Xa7SD5c** (Unlisted), local copy [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4), 1920×1080, about 2 minutes 23 seconds. It was recorded before the visual redesign, so it shows the previous interface. The logic it describes still holds (64 tests, the public and admin split, forecast labels and age, the alert outbox and locks, and the not-deployed status). Re-record it before relying on it for the redesigned UI.
 
 The earlier video, [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4), is kept unchanged for the record. It shows 34 tests and an older UI, so do not submit it.
 
@@ -17,7 +17,7 @@ The earlier video, [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4
 | 5 | Forecasts are not sensor readings; missing data is never clear; what is public | Slide |
 | 6 | Alerts are stored before they are sent; the known duplicate gap | Slide |
 | 7 | Architecture: API Gateway, Lambda, EventBridge, DynamoDB, SNS, one SAM template | Slide |
-| 8 | Real output: `sam validate --lint`, `sam build`, and `Ran 62 tests ... OK` | Slide quoting real output |
+| 8 | Real output: `sam validate --lint`, `sam build`, and `Ran 64 tests ... OK` | Slide quoting real output |
 | 9 | Not deployed to AWS; what the local run does; close | Slide |
 
 ## Talking points

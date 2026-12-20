@@ -54,7 +54,7 @@ The core logic (validation, status and timeline calculation, forecast age, the a
 
 | Claim | How it was checked | Result |
 |---|---|---|
-| Validation, fog logic, API authorization | `python -m unittest discover -s tests` | Pass (part of 62 tests) |
+| Validation, fog logic, API authorization | `python -m unittest discover -s tests` | Pass (part of 64 tests) |
 | Alert lifecycle, SNS and DynamoDB failures, retries | Checker tests against in-memory table and SNS fakes | Pass |
 | Concurrent checker runs do not double-send; stale or deleted places are handled | Checker tests with overlapping runs and injected lock expiry | Pass (in-memory; not tested on real DynamoDB) |
 | Public list hides coordinates and internal fields | API tests | Pass |

@@ -129,5 +129,18 @@ class WatchListPrivacyTests(unittest.TestCase):
         self.assertNotIn("latitude", body["watches"][0])
 
 
+class AssetRouteTests(unittest.TestCase):
+    def test_allowed_image_is_served_as_base64_jpeg(self):
+        res = api._asset("fog-winter-road.jpg")
+        self.assertEqual(res["statusCode"], 200)
+        self.assertEqual(res["headers"]["Content-Type"], "image/jpeg")
+        self.assertTrue(res["isBase64Encoded"])
+        self.assertTrue(res["body"])
+
+    def test_unknown_or_traversal_names_are_not_found(self):
+        for name in ["../template.yaml", "index.html", "..%2Fsecret", "fog-winter-road.jpg/../../x"]:
+            self.assertEqual(api._asset(name)["statusCode"], 404, name)
+
+
 if __name__ == "__main__":
     unittest.main()

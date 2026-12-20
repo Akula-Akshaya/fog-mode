@@ -64,7 +64,11 @@ class Handler(BaseHTTPRequestHandler):
                       "body": json.dumps({"ranCheck": checker.handler({}, None)})}
         else:
             result = api.handler(event, None)
-        payload = result["body"].encode("utf-8")
+        if result.get("isBase64Encoded"):
+            import base64
+            payload = base64.b64decode(result["body"])
+        else:
+            payload = result["body"].encode("utf-8")
         self.send_response(result["statusCode"])
         for key, value in result["headers"].items():
             self.send_header(key, value)

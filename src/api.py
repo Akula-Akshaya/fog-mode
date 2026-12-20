@@ -130,6 +130,29 @@ def _delete_watch(route_id: str) -> dict[str, Any]:
 
 _UNAUTHORIZED = {"error": "Admin key required to change watch points."}
 
+# Static images served by the API. Only these exact names are allowed, so the
+# path can never reach another file.
+ASSET_TYPES = {
+    "fog-winter-road.jpg": "image/jpeg",
+    "fog-empty-road.jpg": "image/jpeg",
+}
+_ASSET_DIR = Path(__file__).parent / "static" / "assets"
+
+
+def _asset(name: str) -> dict[str, Any]:
+    import base64
+
+    content_type = ASSET_TYPES.get(name)
+    if content_type is None:
+        return _json(404, {"error": "Not found."})
+    data = (_ASSET_DIR / name).read_bytes()
+    return {
+        "statusCode": 200,
+        "headers": {"Content-Type": content_type, "Cache-Control": "public, max-age=86400"},
+        "body": base64.b64encode(data).decode("ascii"),
+        "isBase64Encoded": True,
+    }
+
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
@@ -140,6 +163,8 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     try:
         if method == "GET" and path == "/":
             return _html(200, _HTML_PATH.read_text(encoding="utf-8"))
+        if method == "GET" and path.startswith("/assets/"):
+            return _asset(path[len("/assets/"):])
         if method == "GET" and path == "/api/watches":
             return _list_watches(headers)
         if method == "POST" and path == "/api/watches":
