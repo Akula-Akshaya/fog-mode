@@ -9,46 +9,50 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 | Team of 1–4, students in India, 18+ | Team to confirm | Each member registers on their own account |
 | Student verification on AWS Builder Center | **Team action** | Mandatory. Can be done before or after submitting |
 | Work started on or after Dec 17, 2026 | Confirm | Repo history must match the event dates |
-| Uses AWS open-source tools or AWS services | Done in code | AWS SAM CLI (validate and build, shown in the video) and Lambda, API Gateway, DynamoDB, EventBridge, SNS in the template |
+| Uses AWS open-source tools or AWS services | Designed in code, **not deployed** | AWS SAM CLI (validate and build) and Lambda, API Gateway, DynamoDB, EventBridge, SNS in `template.yaml` |
 | Public repository | Done | https://github.com/Akula-Akshaya/fog-mode |
 | Writeup (problem, build, where AWS fits) | Done | [WRITEUP.md](WRITEUP.md) |
-| Demo video, under 3 minutes, on YouTube | Uploaded as Unlisted: https://youtu.be/OeiYRqp_XUE (about 2:05). YouTube's copyright check was still running at upload time | Local copy: [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4) |
+| Demo video, under 3 minutes, on YouTube | Uploaded as Unlisted: https://youtu.be/OeiYRqp_XUE (about 2:05). **Predates the current changes** (its slides say 34 tests). YouTube's copyright check was still running at upload time | Local copy: [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4). Re-recording on hold |
 | AI tools listed in the writeup | Done | Claude (Anthropic) through Claude Code, in [WRITEUP.md](WRITEUP.md) |
 | Submit through the event form before the deadline | **Team action** | Form link on the event page |
 
 ## Verification status
 
+Results from the latest run, on the current code:
+
 | Check | Result |
 |---|---|
-| Unit tests: `python -m unittest discover -s tests` | 42 tests, all pass (34 unit, 8 checker-workflow) |
-| Template: `sam validate` | Valid SAM template |
-| Build: `sam build --no-use-container` | Build Succeeded (ApiFunction, CheckerFunction) |
-| Local end-to-end run with live Open-Meteo data | Works: create, check, timeline, and the no-data path (tests) |
-| Browser check of the local app | Desktop and phone layouts render |
-| Cloud deployment | **Not done.** The AWS account is not yet subscribed to the required services |
+| Automated tests: `python -m unittest discover -s tests` | 62 tests, all pass: 34 validation/logic/API, 16 checker workflow, 12 product (forecast age, logs, list privacy) |
+| Template: `sam validate --template-file template.yaml` | Valid SAM template |
+| Build: `sam build --template-file template.yaml --no-use-container` | Build succeeded (ApiFunction, CheckerFunction) |
+| Local run with live Open-Meteo data | Works: create, check, timeline, stale and no-data paths. A test place checked as Clear with a 4.7 km low |
+| Browser walkthrough of the local app | Add without key shows a clear hint; add with key works; live check updates the card; public list hides coordinates |
+| Cloud deployment | **Not done.** The AWS account is blocked by organisation-level restrictions |
 | Live API test, SNS email confirmation, live URL | **Not done**, blocked by the deployment |
 
 **Live URL:** not deployed.
 
 ## Secrets and privacy check
 
-- The admin key is not in the repository. It is kept outside the repo, in a file the app made for this session.
+- The admin key is not in the repository. It is in a local file outside the repository.
 - Contact details are not in the repository.
-- Re-run this check before each push: `git grep -n -E "AKIA|gho_|admin-key|@gmail"` (expected: no hits).
+- Re-run this check before each push: `git grep --cached -n -E "AKIA|gho_|admin-key|@gmail"`. Expected hit: this line in this file only, because it names the patterns.
 
 ## Judging criteria self-check
 
 | Criterion | How Fog Watch addresses it | Honest gap |
 |---|---|---|
-| Idea and impact | Visibility alerts for specific commute locations, with a six-hour timeline | Forecast-based; not live train status |
-| Built on AWS | SAM CLI used and shown; Lambda, API Gateway, DynamoDB, EventBridge, SNS in the template | Cloud stack not deployed (account blocked) |
-| Design and usability | Timeline against the user's limit; clear status states; responsive layout | Not tested on physical devices |
-| Execution | 42 passing tests (including SNS-failure and retry); end-to-end local run on live data | No live cloud run |
-| Demo video | Under 3 minutes, real screenshots and real command output | Screenshot-based, synthetic narration, no music |
+| Idea and impact | Visibility alerts for saved places, with a six-hour forecast timeline. Positioned as a visibility monitor, not a transport tool | Forecast-based, not observed; no transport data |
+| Built on AWS | SAM template for Lambda, API Gateway, DynamoDB, EventBridge, SNS; SAM validate and build pass | **Not deployed.** Account blocked |
+| Design and usability | Timeline against the user's limit; labelled forecasts with age; clear empty, error and no-data states | Mobile checked in browser emulation only |
+| Execution | 62 automated tests, including SNS failure and retry, concurrent runs, expired locks and deleted places. Local end-to-end run on live data | No cloud run. Tests use in-memory fakes |
+| Demo video | Real screenshots and real command output | **Out of date** (34 tests shown, earlier UI). Re-recording on hold |
+| Documentation | README, PRODUCT, DEPLOYMENT, FREE_HOSTING, WRITEUP all state what is and is not verified | — |
 
 ## Final steps for the team
 
-1. Watch the video at https://youtu.be/OeiYRqp_XUE, check the YouTube copyright status, and paste the link into the form.
-2. Complete the Builder Center student verification.
-3. Submit the form, with the repo link, the writeup, and the video link, before midnight IST.
-4. If the AWS account is activated later, deploy with `sam deploy --guided`, test the live API and the SNS email, then update this checklist.
+1. Decide whether the existing video is good enough to submit as-is, given it shows 34 tests. If not, ask for a re-recording.
+2. Check the YouTube copyright status and paste the link into the form.
+3. Complete the Builder Center student verification.
+4. Submit the form, with the repo link, the writeup, and the video link, before midnight IST.
+5. If the AWS account is activated later, follow [DEPLOYMENT.md](DEPLOYMENT.md): deploy, test the live API and the SNS email, then update this checklist.

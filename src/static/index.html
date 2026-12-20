@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fog Watch · Visibility alerts for winter commutes</title>
+  <title>Fog Watch · Visibility forecasts for places you leave from</title>
   <style>
     :root {
       --bg: #0b1218;
@@ -213,7 +213,8 @@
       return m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m)} m`;
     }
     function fmtHour(iso) {
-      return new Date(iso + "Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      // Forecast times are UTC; show them in this device's time zone and say which one.
+      return new Date(iso + "Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
     }
     function fmtAgo(iso) {
       if (!iso) return "not yet";

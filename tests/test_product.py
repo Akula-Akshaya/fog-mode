@@ -6,6 +6,7 @@ import os
 import sys
 import unittest
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from pathlib import Path
 from unittest import mock
 
@@ -81,6 +82,51 @@ class ApiStaleFlagTests(unittest.TestCase):
         self.assertTrue(by_label["Old"]["isStale"])
         self.assertFalse(by_label["Fresh"]["isStale"])
         self.assertGreaterEqual(by_label["Old"]["forecastAgeMinutes"], 180)
+
+
+class WatchListPrivacyTests(unittest.TestCase):
+    """The public list must not reveal coordinates or internal alert text."""
+
+    def setUp(self):
+        self.table = mock.MagicMock()
+        self.table.scan.return_value = {"Items": [{
+            "routeId": "123e4567-e89b-12d3-a456-426614174000",
+            "label": "Home", "latitude": Decimal("28.61"), "longitude": Decimal("77.23"),
+            "thresholdMeters": Decimal("1000"), "status": "risk", "atRisk": True,
+            "createdAt": "2026-12-20T00:00:00+00:00", "checkedAt": "2026-12-20T00:00:00+00:00",
+            "pendingAlert": {"subject": "x", "body": "near Home at 28.61,77.23"},
+            "lockOwner": "abc", "lockUntil": "2026-12-20T00:05:00+00:00", "lastAlertAt": "t",
+        }]}
+
+    def list_as(self, key):
+        headers = {"x-admin-key": key} if key else {}
+        event = {"requestContext": {"http": {"method": "GET"}}, "rawPath": "/api/watches", "headers": headers}
+        with mock.patch.object(api, "_table", self.table):
+            return json.loads(api.handler(event, None)["body"])
+
+    def test_public_view_hides_coordinates_and_internal_fields(self):
+        body = self.list_as(key=None)
+        self.assertEqual(body["scope"], "public")
+        watch = body["watches"][0]
+        for hidden in ("latitude", "longitude", "pendingAlert", "lockOwner", "lockUntil", "lastAlertAt"):
+            self.assertNotIn(hidden, watch)
+        self.assertEqual(watch["label"], "Home")
+        self.assertTrue(watch["atRisk"])
+        self.assertIn("routeId", watch, "the page needs the id to address a delete")
+
+    def test_admin_view_includes_coordinates_but_never_internal_fields(self):
+        body = self.list_as(key="test-admin-key-0123456789")
+        self.assertEqual(body["scope"], "admin")
+        watch = body["watches"][0]
+        self.assertIn("latitude", watch)
+        self.assertIn("longitude", watch)
+        for hidden in ("pendingAlert", "lockOwner", "lockUntil", "lastAlertAt"):
+            self.assertNotIn(hidden, watch)
+
+    def test_wrong_key_gets_the_public_view(self):
+        body = self.list_as(key="not-the-right-key-000000")
+        self.assertEqual(body["scope"], "public")
+        self.assertNotIn("latitude", body["watches"][0])
 
 
 if __name__ == "__main__":

@@ -26,6 +26,9 @@ Globals:
 Resources:
   WatchTable:
     Type: AWS::DynamoDB::Table
+    # Keep the data if the stack is deleted or the table is replaced. See DEPLOYMENT.md (teardown).
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       TableName: fog-mode-watches
       BillingMode: PAY_PER_REQUEST

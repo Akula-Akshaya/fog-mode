@@ -71,15 +71,32 @@ def _scan_all(table) -> list[dict[str, Any]]:
         kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
 
 
-def _list_watches() -> dict[str, Any]:
+# Fields the public (no key) list may return. Coordinates are withheld, so the
+# page cannot be used to map where people's places are. routeId is kept so the
+# page can address a delete; delete still needs the admin key.
+PUBLIC_WATCH_FIELDS = {
+    "routeId", "label", "status", "atRisk", "worstVisibilityM", "worstAt",
+    "forecast", "checkedAt", "createdAt", "thresholdMeters",
+}
+# Internal bookkeeping that is never returned to anyone.
+INTERNAL_WATCH_FIELDS = {"lockOwner", "lockUntil", "pendingAlert", "lastAlertAt"}
+
+
+def _list_watches(headers: dict[str, str] | None) -> dict[str, Any]:
+    """List watch points. Public callers get a redacted view; the admin key gets coordinates too."""
     now = datetime.now(timezone.utc)
+    admin = is_admin(headers)
     items = []
     for raw in _scan_all(get_table()):
         item = fog.to_json_safe(raw)
+        for field in INTERNAL_WATCH_FIELDS:
+            item.pop(field, None)
+        if not admin:
+            item = {key: value for key, value in item.items() if key in PUBLIC_WATCH_FIELDS}
         item.update(fog.forecast_age(item.get("checkedAt"), now))
         items.append(item)
     items.sort(key=lambda item: item.get("createdAt", ""))
-    return _json(200, {"watches": items})
+    return _json(200, {"watches": items, "scope": "admin" if admin else "public"})
 
 
 def _create_watch(raw_body: str | None) -> dict[str, Any]:
@@ -124,7 +141,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
         if method == "GET" and path == "/":
             return _html(200, _HTML_PATH.read_text(encoding="utf-8"))
         if method == "GET" and path == "/api/watches":
-            return _list_watches()
+            return _list_watches(headers)
         if method == "POST" and path == "/api/watches":
             if not is_admin(headers):
                 return _json(401, _UNAUTHORIZED)

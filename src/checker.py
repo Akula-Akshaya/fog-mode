@@ -3,23 +3,29 @@
 For each watch point it fetches the visibility forecast, stores the current
 state and forecast timeline, and sends an alert when fog risk starts or clears.
 
-Alert delivery uses an outbox pattern so an SNS failure cannot lose an alert:
+Concurrency: before touching a watch point, a run claims it with a conditional
+update that sets ``lockOwner``/``lockUntil``. The claim succeeds only if the
+item exists and no unexpired lock is held. Every later write for that item is
+conditional on ``lockOwner`` still being this run's id, so a run whose lock has
+expired cannot overwrite the state written by the run that took over.
 
-  1. The new state and the alert text are written together to DynamoDB as a
-     ``pendingAlert`` on the watch point.
+Alert delivery (outbox):
+  1. The new state and the alert text are written together as ``pendingAlert``.
   2. The alert is published to SNS.
   3. Only after SNS accepts it is ``pendingAlert`` removed.
+If step 2 fails, ``pendingAlert`` stays and the next run delivers it before
+evaluating anything new.
 
-If step 2 fails, ``pendingAlert`` stays in the table. The next run delivers it
-before evaluating anything new, and a watch point with an undelivered alert is
-not re-evaluated until that alert has gone out, so an older alert is never
-overwritten. Each watch point is isolated: one failure does not stop the run.
+Guarantees (see DEPLOYMENT.md): alerts are at-least-once. If SNS accepts a
+message but the follow-up DynamoDB write fails, the same alert is sent again
+after the lock expires. Alerts are never dropped while the table is reachable.
 """
 
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any, Callable
 
@@ -28,8 +34,15 @@ import boto3
 import fog
 from log import log_event
 
+# Longer than the checker's 60 s timeout, so a crashed run's lock always expires.
+LOCK_SECONDS = 300
+
 _dynamodb = None
 _sns = None
+
+
+class LostLock(Exception):
+    """This run no longer owns the watch point's lock (it expired and was taken over)."""
 
 
 def _clients():
@@ -51,6 +64,10 @@ def _scan_all(table) -> list[dict[str, Any]]:
         kwargs["ExclusiveStartKey"] = response["LastEvaluatedKey"]
 
 
+def _is_conditional_failure(exc: Exception) -> bool:
+    return getattr(exc, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException"
+
+
 def alert_text(label: str, at_risk: bool, worst_m: float | None, worst_at: str | None) -> tuple[str, str]:
     """Build the SNS subject and body. Wording describes a forecast, not an observation."""
     if at_risk:
@@ -70,24 +87,76 @@ def alert_text(label: str, at_risk: bool, worst_m: float | None, worst_at: str |
     return subject[:100], body
 
 
-def deliver_pending(table, sns, topic_arn: str, route_id: str, pending: dict[str, Any], now: datetime) -> bool:
-    """Publish a stored alert and clear it only after SNS accepts it."""
+def _claim(table, route_id: str, owner: str, now: datetime) -> dict[str, Any] | None:
+    """Take the watch point's lock. Returns the item as it is after the claim, or None if unavailable."""
+    until = (now + timedelta(seconds=LOCK_SECONDS)).isoformat()
+    try:
+        response = table.update_item(
+            Key={"routeId": route_id},
+            UpdateExpression="SET lockOwner = :owner, lockUntil = :until",
+            ConditionExpression=(
+                "attribute_exists(routeId) AND (attribute_not_exists(lockUntil) OR lockUntil < :now)"
+            ),
+            ExpressionAttributeValues={":owner": owner, ":until": until, ":now": now.isoformat()},
+            ReturnValues="ALL_NEW",
+        )
+    except Exception as exc:  # noqa: BLE001
+        if _is_conditional_failure(exc):
+            return None  # deleted, or another run holds an unexpired lock
+        raise
+    return response["Attributes"]
+
+
+def _write(table, route_id: str, owner: str, update: str, values: dict[str, Any], names: dict[str, str] | None = None) -> None:
+    """Write for the lock holder only. Raises LostLock if the lock has been taken over."""
+    try:
+        table.update_item(
+            Key={"routeId": route_id},
+            UpdateExpression=update,
+            ConditionExpression="lockOwner = :owner",
+            ExpressionAttributeNames=names or {},
+            ExpressionAttributeValues={**values, ":owner": owner},
+        )
+    except Exception as exc:  # noqa: BLE001
+        if _is_conditional_failure(exc):
+            raise LostLock(route_id) from exc
+        raise
+
+
+def _release(table, route_id: str, owner: str) -> None:
+    """Drop the lock so the next run can retry promptly. Best effort: a stale lock expires anyway."""
+    try:
+        _write(table, route_id, owner, "REMOVE lockOwner, lockUntil", {})
+    except Exception:  # noqa: BLE001
+        log_event("lock_release_failed", level="WARNING", routeId=route_id)
+
+
+def _publish(sns, topic_arn: str, route_id: str, pending: dict[str, Any]) -> bool:
     try:
         sns.publish(TopicArn=topic_arn, Subject=pending["subject"], Message=pending["body"])
     except Exception as exc:  # noqa: BLE001 - keep the alert stored for the next run
         log_event("alert_send_failed", level="ERROR", routeId=route_id, error=repr(exc))
         return False
     log_event("alert_sent", routeId=route_id, subject=pending["subject"])
-    table.update_item(
-        Key={"routeId": route_id},
-        UpdateExpression="SET lastAlertAt = :sent REMOVE pendingAlert",
-        ExpressionAttributeValues={":sent": now.isoformat()},
-    )
     return True
 
 
-def _evaluate(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any], now: datetime, summary: dict) -> None:
+def _process(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any], owner: str, now: datetime, summary: dict) -> None:
+    """Runs while holding the lock. Every path ends by releasing it or writing a final state."""
     route_id = item["routeId"]
+    now_iso = now.isoformat()
+
+    # Step 1: deliver an alert left over from an earlier run before evaluating anything new.
+    if "pendingAlert" in item:
+        summary["retried"] += 1
+        if not _publish(sns, topic_arn, route_id, item["pendingAlert"]):
+            summary["alertFailed"] += 1
+            _release(table, route_id, owner)
+            return
+        _write(table, route_id, owner, "SET lastAlertAt = :sent REMOVE pendingAlert", {":sent": now_iso})
+        summary["alerts"] += 1
+
+    # Step 2: evaluate the forecast.
     label = item.get("label", "your watch point")
     threshold = float(item.get("thresholdMeters", fog.DEFAULT_THRESHOLD_M))
     try:
@@ -95,6 +164,7 @@ def _evaluate(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any],
     except Exception as exc:  # noqa: BLE001 - keep the previous state; try again next run
         log_event("forecast_fetch_failed", level="ERROR", routeId=route_id, error=repr(exc))
         summary["fetchFailed"] += 1
+        _release(table, route_id, owner)
         return
 
     naive_now = now.replace(tzinfo=None)
@@ -110,17 +180,13 @@ def _evaluate(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any],
 
     if result["status"] == fog.STATUS_NO_DATA:
         # Keep the last known risk state and do not alert: missing data is not "clear".
-        table.update_item(
-            Key={"routeId": route_id},
-            UpdateExpression="SET #s = :status, forecast = :forecast, checkedAt = :checked",
-            ExpressionAttributeNames={"#s": "status"},
-            ExpressionAttributeValues={
-                ":status": fog.STATUS_NO_DATA,
-                ":forecast": forecast,
-                ":checked": now.isoformat(),
-            },
-        )
         log_event("no_forecast_data", level="WARNING", routeId=route_id)
+        _write(
+            table, route_id, owner,
+            "SET #s = :status, forecast = :forecast, checkedAt = :checked REMOVE lockOwner, lockUntil",
+            {":status": fog.STATUS_NO_DATA, ":forecast": forecast, ":checked": now_iso},
+            {"#s": "status"},
+        )
         return
 
     was_at_risk = bool(item.get("atRisk", False))
@@ -131,67 +197,56 @@ def _evaluate(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any],
         ":worst": Decimal(str(worst)) if worst is not None else None,
         ":worstAt": result["worstAt"],
         ":forecast": forecast,
-        ":checked": now.isoformat(),
+        ":checked": now_iso,
     }
-    update = (
+    base = (
         "SET #s = :status, atRisk = :risk, worstVisibilityM = :worst, worstAt = :worstAt, "
         "forecast = :forecast, checkedAt = :checked"
     )
-    alert = None
-    if result["atRisk"] != was_at_risk:
-        subject, body = alert_text(label, result["atRisk"], worst, result["worstAt"])
-        alert = {"subject": subject, "body": body}
-        values[":alert"] = alert
-        update += ", pendingAlert = :alert"
 
-    table.update_item(
-        Key={"routeId": route_id},
-        UpdateExpression=update,
-        ExpressionAttributeNames={"#s": "status"},
-        ExpressionAttributeValues=values,
-    )
+    if result["atRisk"] == was_at_risk:
+        _write(table, route_id, owner, base + " REMOVE lockOwner, lockUntil", values, {"#s": "status"})
+        return
 
-    if alert is not None:
-        if deliver_pending(table, sns, topic_arn, route_id, alert, now):
-            summary["alerts"] += 1
-        else:
-            summary["alertFailed"] += 1
+    # State changed: store the state and the alert together, then send it.
+    subject, body = alert_text(label, result["atRisk"], worst, result["worstAt"])
+    alert = {"subject": subject, "body": body}
+    _write(table, route_id, owner, base + ", pendingAlert = :alert", {**values, ":alert": alert}, {"#s": "status"})
+    if _publish(sns, topic_arn, route_id, alert):
+        _write(table, route_id, owner, "SET lastAlertAt = :sent REMOVE pendingAlert, lockOwner, lockUntil", {":sent": now_iso})
+        summary["alerts"] += 1
+    else:
+        summary["alertFailed"] += 1
+        _release(table, route_id, owner)  # pendingAlert stays for the next run
 
 
-def run_check(table, sns, topic_arn: str, fetch: Callable, now: datetime) -> dict[str, int]:
+def run_check(table, sns, topic_arn: str, fetch: Callable, now: datetime, owner: str | None = None) -> dict[str, int]:
     """Core checker workflow. Dependencies are passed in so it can be tested without AWS."""
-    summary = {"checked": 0, "alerts": 0, "alertFailed": 0, "retried": 0, "fetchFailed": 0, "errors": 0}
-    items = _scan_all(table)
-    blocked: set[str] = set()
-
-    # 1) Deliver alerts left over from earlier runs before evaluating anything new.
-    for item in items:
-        if "pendingAlert" not in item:
-            continue
-        summary["retried"] += 1
+    owner = owner or uuid.uuid4().hex
+    summary = {
+        "checked": 0, "alerts": 0, "alertFailed": 0, "retried": 0,
+        "fetchFailed": 0, "skipped": 0, "lostLock": 0, "errors": 0,
+    }
+    for listed in _scan_all(table):
+        route_id = listed["routeId"]
         try:
-            delivered = deliver_pending(table, sns, topic_arn, item["routeId"], item["pendingAlert"], now)
-        except Exception as exc:  # noqa: BLE001 - e.g. DynamoDB error while clearing
-            log_event("pending_alert_error", level="ERROR", routeId=item["routeId"], error=repr(exc))
+            item = _claim(table, route_id, owner, now)
+        except Exception as exc:  # noqa: BLE001 - e.g. DynamoDB unavailable
+            log_event("claim_failed", level="ERROR", routeId=route_id, error=repr(exc))
             summary["errors"] += 1
-            blocked.add(item["routeId"])
             continue
-        if delivered:
-            summary["alerts"] += 1
-        else:
-            blocked.add(item["routeId"])
-            summary["alertFailed"] += 1
-
-    # 2) Evaluate every watch point. A failure on one must not stop the others.
-    for item in items:
-        if item["routeId"] in blocked:
+        if item is None:
+            summary["skipped"] += 1  # deleted since the scan, or being checked by another run
             continue
         try:
-            _evaluate(table, sns, topic_arn, fetch, item, now, summary)
-        except Exception as exc:  # noqa: BLE001
-            log_event("watch_point_error", level="ERROR", routeId=item.get("routeId"), error=repr(exc))
+            _process(table, sns, topic_arn, fetch, item, owner, now, summary)
+        except LostLock:
+            log_event("lock_lost", level="WARNING", routeId=route_id)
+            summary["lostLock"] += 1
+        except Exception as exc:  # noqa: BLE001 - one watch point must not stop the run
+            log_event("watch_point_error", level="ERROR", routeId=route_id, error=repr(exc))
             summary["errors"] += 1
-
+            _release(table, route_id, owner)
     return summary
 
 

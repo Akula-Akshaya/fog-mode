@@ -1,7 +1,8 @@
 """Run Fog Watch locally for development and demos.
 
 This runs the same Lambda handlers as the deployed stack (src/api.py and
-src/checker.py) behind a small local HTTP server. Local substitutes:
+src/checker.py) behind a small local HTTP server. Local substitutes (see
+tools/fake_aws.py):
 
   * DynamoDB  -> an in-memory table (data is lost when the process stops)
   * SNS       -> printed to the console (no email is sent)
@@ -18,7 +19,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,58 +26,14 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
 os.environ.setdefault("TABLE_NAME", "fog-mode-watches-local")
 os.environ.setdefault("TOPIC_ARN", "local:fog-mode-alerts")
 os.environ.setdefault("ADMIN_KEY", "local-dev-admin-key-change-me")
 
 import api  # noqa: E402
 import checker  # noqa: E402
-
-
-class InMemoryTable:
-    """Just enough of the DynamoDB Table API for the Fog Watch handlers."""
-
-    def __init__(self) -> None:
-        self.items: dict[str, dict[str, Any]] = {}
-
-    def scan(self, **_: Any) -> dict[str, Any]:
-        return {"Items": [dict(item) for item in self.items.values()]}
-
-    def put_item(self, Item: dict[str, Any]) -> None:
-        self.items[Item["routeId"]] = dict(Item)
-
-    def delete_item(self, Key: dict[str, Any], ReturnValues: str = "NONE") -> dict[str, Any]:
-        removed = self.items.pop(Key["routeId"], None)
-        return {"Attributes": removed} if removed is not None else {}
-
-    def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ExpressionAttributeNames=None):
-        names = ExpressionAttributeNames or {}
-        item = self.items[Key["routeId"]]
-        set_part, remove_part = "", ""
-        match = re.match(r"^\s*SET\s+(.*?)(\s+REMOVE\s+(.*))?$", UpdateExpression)
-        if match:
-            set_part, remove_part = match.group(1) or "", match.group(3) or ""
-        elif UpdateExpression.strip().startswith("REMOVE"):
-            remove_part = UpdateExpression.strip()[len("REMOVE"):]
-        for assignment in filter(None, (part.strip() for part in set_part.split(","))):
-            left, right = [part.strip() for part in assignment.split("=")]
-            item[names.get(left, left)] = ExpressionAttributeValues[right]
-        for attr in filter(None, (part.strip() for part in remove_part.split(","))):
-            item.pop(names.get(attr, attr), None)
-
-
-class InMemoryDynamo:
-    def __init__(self, table: InMemoryTable) -> None:
-        self._table = table
-
-    def Table(self, _name: str) -> InMemoryTable:  # noqa: N802 - mirrors boto3 API
-        return self._table
-
-
-class PrintingSns:
-    def publish(self, TopicArn: str, Subject: str, Message: str) -> None:  # noqa: N803
-        print(f"[local SNS, not emailed] {Subject}\n  {Message}")
-
+from fake_aws import InMemoryDynamo, InMemoryTable, PrintingSns  # noqa: E402
 
 TABLE = InMemoryTable()
 api._table = TABLE

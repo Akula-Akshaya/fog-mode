@@ -9,10 +9,10 @@ Status: written 20 December 2026. Covers what exists today, who it is for, what 
 **What does not work yet, or is not proven:**
 
 - **No real users.** Anyone with the admin key owns the whole system. There are no accounts, so "my places" does not exist.
-- **Public data.** Anyone who opens the page can read every place's label and coordinates.
+- **Public labels.** Anyone who opens the page can read every place's label and its forecast. Coordinates are now returned only with the admin key, but labels are still public and are not private data.
 - **Never deployed.** The cloud path (API Gateway, Lambda, DynamoDB, EventBridge, SNS) has not run in AWS. The local runner substitutes an in-memory table and console output.
-- **Stale data is silent.** If the checker stops, the page keeps showing the last forecast with no warning about its age.
-- **No operations view.** Failures are logged as plain text. There's no structured log, no alarm, and no dead-letter queue.
+- **Stale data is flagged, not prevented.** Forecasts older than 45 minutes are marked, but nothing alerts an operator when the checker stops.
+- **Operations are logs only.** Events are structured JSON, but there is no alarm, no dead-letter queue, and no dashboard.
 - **Narrow value.** The product runs only in winter, and only tells the user something when fog is forecast. Most days it shows "clear", which is not enough to bring someone back.
 
 Overall: a working prototype of the alert engine, not yet a product.
