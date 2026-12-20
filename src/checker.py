@@ -75,17 +75,45 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             failed += 1
             continue
 
-        result = fog.assess_visibility(times, visibility, now.replace(tzinfo=None), threshold)
+        naive_now = now.replace(tzinfo=None)
+        result = fog.assess_visibility(times, visibility, naive_now, threshold)
+        timeline = fog.build_timeline(times, visibility, naive_now)
         checked += 1
-        was_at_risk = bool(item.get("atRisk", False))
         worst = result["worstVisibilityM"]
+        forecast = [
+            {"time": point["time"], "visibilityM": Decimal(str(point["visibilityM"])) if point["visibilityM"] is not None else None}
+            for point in timeline
+        ]
 
+        if result["status"] == fog.STATUS_NO_DATA:
+            # Keep the last known risk state and do not alert: missing data is not "clear".
+            table.update_item(
+                Key={"routeId": route_id},
+                UpdateExpression="SET #s = :status, forecast = :forecast, checkedAt = :checked",
+                ExpressionAttributeNames={"#s": "status"},
+                ExpressionAttributeValues={
+                    ":status": fog.STATUS_NO_DATA,
+                    ":forecast": forecast,
+                    ":checked": now.isoformat(),
+                },
+            )
+            logger.warning("No visibility data for %s", route_id)
+            continue
+
+        was_at_risk = bool(item.get("atRisk", False))
         table.update_item(
             Key={"routeId": route_id},
-            UpdateExpression="SET atRisk = :risk, worstVisibilityM = :worst, checkedAt = :checked",
+            UpdateExpression=(
+                "SET #s = :status, atRisk = :risk, worstVisibilityM = :worst, worstAt = :worstAt, "
+                "forecast = :forecast, checkedAt = :checked"
+            ),
+            ExpressionAttributeNames={"#s": "status"},
             ExpressionAttributeValues={
+                ":status": result["status"],
                 ":risk": result["atRisk"],
                 ":worst": Decimal(str(worst)) if worst is not None else None,
+                ":worstAt": result["worstAt"],
+                ":forecast": forecast,
                 ":checked": now.isoformat(),
             },
         )

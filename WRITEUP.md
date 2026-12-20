@@ -1,75 +1,88 @@
-# Fog Mode: Winter commute fog alerts on AWS
+# Fog Watch: visibility alerts for winter commutes
 
 ## Problem
 
-Winter fog is a daily risk for commuters in north India. Visibility can drop quickly in the early morning, and a delayed train or a missed connection turns into a late office or a missed family plan. People check forecasts by hand, if at all, and most forecast apps show general weather, not the visibility at the specific place they leave from.
+Winter fog can cut visibility in the early morning and turn a normal commute into a missed train. Weather apps mostly show the city forecast, not the visibility at the specific place a person leaves from, and nothing tells them when it changes.
 
 ## Our solution
 
-Fog Mode lets you save the places you travel from, such as home and the station, with a visibility threshold for each. Every 15 minutes, a scheduled AWS Lambda checks the hourly visibility forecast for each place over the next six hours. When visibility is likely to fall below your threshold, you get an email. When it recovers, you get a second email. You only hear from it when something changes.
+Fog Watch lets you save the places you travel from, set the visibility limit you can accept for each one, and see the next six hours as a timeline. Every 15 minutes, a scheduled AWS Lambda fetches the hourly visibility forecast for each place, stores the timeline in DynamoDB, and sends an email through SNS only when fog risk starts or clears.
 
 ## Why it matters
 
-- **Actionable, not just informative.** The alert tells you the lowest visibility expected, when it's expected, and what to do: leave earlier or check your connection before you travel.
-- **Built for the season.** It runs for the winter months, when this risk is highest.
-- **Low cost to run.** It's serverless: nothing runs between checks, and the whole demo fits within AWS free-tier limits.
+- **Specific to where you leave from.** The forecast is checked at your location, not for a whole city.
+- **Your limit, not ours.** Each place has its own threshold.
+- **Honest about missing data.** If the forecast has no visibility values, the app shows "No forecast data" and does not show "clear".
+- **Quiet by design.** You get an email when something changes, not every check.
 
 ## Key features
 
-1. Save a named watch point with coordinates and a threshold, or use the browser's location.
-2. Automatic checks every 15 minutes, for every watch point.
-3. Alerts only on state changes, so you don't get the same email repeatedly.
-4. Live status badges on the page, with the lowest visibility expected in the next six hours.
-5. Admin-protected changes: anyone can view, but only the admin can add or remove watch points.
+1. Save a named place with coordinates, or use the browser's location.
+2. A six-hour visibility timeline for each place, with bars coloured against your limit.
+3. Status badges: fog risk, clear, no forecast data, or waiting for the first check.
+4. Email alerts only on state change.
+5. Admin key required to add or remove places. Anyone can view the list.
 
 ## Technical architecture
 
-- **Frontend:** a single HTML page served by the API itself. No separate hosting.
-- **API:** Amazon API Gateway (HTTP API) to one Python 3.13 Lambda. It serves the page and the JSON endpoints.
-- **Checker:** a second Python 3.13 Lambda, triggered by an Amazon EventBridge schedule every 15 minutes.
-- **Data:** an Amazon DynamoDB table for watch points and their last risk state.
-- **Alerts:** an Amazon SNS topic that emails subscribers.
-- **External data:** Open-Meteo's visibility forecast, which is free and needs no API key.
-- **Infrastructure as code:** one AWS SAM template, so the full stack can be deployed or removed with one command.
+- **Frontend:** one HTML page served by the API. No separate hosting.
+- **API:** Amazon API Gateway (HTTP API) to a Python 3.13 Lambda.
+- **Checker:** a second Python 3.13 Lambda, triggered by an EventBridge schedule every 15 minutes.
+- **Data:** a DynamoDB table with the watch points, their state, and the forecast timeline.
+- **Alerts:** an SNS topic with an email subscription.
+- **Forecast data:** [Open-Meteo](https://open-meteo.com/) hourly visibility, free and key-less.
+- **Infrastructure:** one AWS SAM template (`template.yaml`).
 
-The core logic (validation, fog assessment, and the authorization check) lives in pure Python functions with no AWS calls. That keeps it unit-tested: 28 tests run without AWS access.
+The core logic (validation, status and timeline calculation, the admin check) is plain Python with no AWS calls, so it can be tested without AWS.
 
 ## AWS integration
 
-| Service | What it does here |
+| Service | Role in Fog Watch |
 |---|---|
 | API Gateway (HTTP API) | Public entry point for the page and API |
-| Lambda | Runs the API handler and the fog checker |
-| DynamoDB | Stores watch points and their last known state |
-| EventBridge | Schedules the 15-minute check |
-| SNS | Delivers email alerts on state changes |
-| CloudWatch Logs | Function logs, retained for 7 days |
-| SAM and CloudFormation | Defines and deploys everything from `template.yaml` |
+| Lambda | Runs the API handler and the forecast checker |
+| DynamoDB | Stores watch points, last state and timeline |
+| EventBridge | Runs the checker every 15 minutes |
+| SNS | Sends alert emails on state change |
+| CloudWatch Logs | Function logs, 7-day retention |
+| AWS SAM CLI | Validates and builds the template and the functions |
+
+## What is verified, and how
+
+| Claim | How it was checked | Result |
+|---|---|---|
+| Core logic and API rules work | `python -m unittest discover -s tests` | 34 tests, all pass |
+| SAM template is valid | `sam validate --template-file template.yaml` | "is a valid SAM Template" |
+| Functions package correctly | `sam build --no-use-container` | "Build Succeeded" for ApiFunction and CheckerFunction (python3.13) |
+| Real forecast data is fetched and processed | Local run of the same handlers, checking live Open-Meteo data | Delhi and Jaipur checks completed; Delhi was flagged when its limit was set to 6 km |
+| The page works in a browser | Browser and headless Edge screenshots of the local app | Desktop and phone layouts render |
+
+**Not verified in the cloud:** the stack is not deployed, so there is no live URL, no tested API Gateway, and no tested SNS email. Those services are designed into the template but are blocked in our AWS account (see the submission checklist).
 
 ## Innovation and differentiation
 
-- **Location-specific.** Visibility is checked at each saved place, not for a whole city.
-- **Event-driven, not polling by the user.** The user doesn't open the app to check. Alerts come to them.
-- **Change-based alerting.** Most alert systems repeat themselves. This one only sends a message when the state changes.
+- **Timeline plus limit:** the app shows the forecast hours against the user's own threshold, rather than a single "fog: yes/no".
+- **Missing data is not clear:** many forecast tools quietly default to "fine" when data is missing. Fog Watch doesn't.
+- **Alert on change only.** Most alert systems repeat themselves.
 
 ## Security
 
-Reads are public, and writes need an admin key. The key is compared in constant time and never stored in the repository. Server-side validation covers all inputs, with a cap of 20 watch points. The API fails closed when the key is unset.
+Reads are public and writes need an admin key. The key is compared in constant time, is never stored in the repository, and writes fail closed if the key is unset. The server validates every input, and the watch list is capped at 20. This is a single-owner model with no sign-in yet.
 
-## Challenges and how we solved them
+## Challenges and how we handled them
 
-- **Choosing a real data source.** We used visibility from the Open-Meteo forecast, which is free and has no key. We didn't have a reliable public train-status feed for India, so alerts reflect forecast fog, not confirmed delays. We're clear about that limit.
-- **Authentication with a time limit.** Full sign-in with Cognito was more than we could safely build in the hackathon window. We used a single admin key for writes instead. It's simple to reason about, and the limit is documented.
-- **Alert spam.** A naive design emails on every check. We store the last state per watch point and alert only on transitions.
-- **Deployment access.** We hit an account-level service subscription block during deployment. (Status at submission: see the submission checklist.)
+- **Forecast coverage.** Open-Meteo's visibility depends on the model, so some requests return no values. We added the `no_data` state and tests for it.
+- **AWS account activation.** Our AWS account is not yet subscribed to the services needed for deployment, so the cloud stack is not live. We ran the same code locally instead and say so plainly.
+- **Alert noise.** The checker stores the last state per place and alerts only on change.
+- **Authentication scope.** Cognito sign-in was out of reach in the time available, so we used an admin key for writes.
 
 ## Future scope
 
-- Cognito sign-in and per-user watch points, with each user's own alert address.
-- Live train and bus status feeds, so alerts reflect real delays.
-- Route-aware advice: "leave 25 minutes earlier to catch your 8:40 connection."
-- Mobile push notifications through SNS or a PWA.
+- Cognito sign-in, with per-user places and alert addresses.
+- Live train and bus status, so alerts reflect real delays.
+- Route-aware advice, such as "leave 25 minutes earlier for your 8:40 connection".
+- Evaluation against observed fog, to measure forecast accuracy for Indian locations.
 
-## AI assistance disclosure
+## AI disclosure
 
-This project was built with Claude (Anthropic) through Claude Code, an AI coding assistant. The assistant helped design the architecture, wrote the code and tests, and drafted these documents. The team reviewed the code, ran the tests, and is responsible for the submission.
+This project was built with Claude (Anthropic) through Claude Code. The assistant helped with research, architecture, code, tests, the frontend, the local demo tooling, the demo video narration and slides, and these documents. The team reviewed the work, ran the tests and checks shown here, and is responsible for the submission.

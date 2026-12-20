@@ -3,227 +3,464 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fog Mode - Winter commute fog alerts</title>
+  <title>Fog Watch · Visibility alerts for winter commutes</title>
   <style>
-    :root { --bg:#0f1720; --card:#17222e; --text:#e6edf3; --muted:#8da2b5; --accent:#5eb6ff; --risk:#ff7b72; --ok:#56d364; --line:#263545; }
+    :root {
+      --bg: #0b1218;
+      --surface: #121d27;
+      --surface-2: #182634;
+      --line: #22344a;
+      --text: #e8eef4;
+      --muted: #8fa3b8;
+      --accent: #7dd3fc;
+      --clear: #5eead4;
+      --risk: #fb7185;
+      --warn: #fbbf24;
+      --radius: 14px;
+      --focus: 0 0 0 3px rgba(125, 211, 252, .45);
+    }
     * { box-sizing: border-box; }
-    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
-    header { padding:28px 20px 8px; max-width:880px; margin:auto; }
-    h1 { margin:0 0 6px; font-size:26px; }
-    .tag { color:var(--muted); margin:0; line-height:1.5; }
-    main { max-width:880px; margin:auto; padding:12px 20px 40px; display:grid; gap:20px; }
-    section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
-    h2 { margin:0 0 12px; font-size:18px; }
-    form { display:grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; gap:10px; align-items:end; }
-    label { display:grid; gap:4px; font-size:13px; color:var(--muted); }
-    input { background:#0c141c; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px 10px; font-size:15px; }
-    button { background:var(--accent); color:#06121d; border:0; border-radius:8px; padding:10px 14px; font-weight:600; cursor:pointer; }
-    button.secondary { background:transparent; color:var(--accent); border:1px solid var(--line); }
-    button.danger { background:transparent; color:var(--risk); border:1px solid var(--line); }
-    button:disabled { opacity:.5; cursor:default; }
-    .row { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; align-items:center; }
-    .msg { font-size:14px; min-height:20px; margin-top:10px; }
-    .msg.err { color:var(--risk); } .msg.ok { color:var(--ok); }
-    .watch { display:flex; justify-content:space-between; align-items:center; gap:12px; border-top:1px solid var(--line); padding:12px 0; flex-wrap:wrap; }
-    .watch:first-of-type { border-top:0; }
-    .meta { color:var(--muted); font-size:13px; margin-top:3px; }
-    .badge { display:inline-block; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
-    .badge.risk { background:rgba(255,123,114,.15); color:var(--risk); }
-    .badge.ok { background:rgba(86,211,100,.15); color:var(--ok); }
-    .badge.pending { background:rgba(141,162,181,.15); color:var(--muted); }
-    .empty { color:var(--muted); font-size:14px; }
-    footer { color:var(--muted); font-size:12px; text-align:center; padding-bottom:30px; }
-    @media (max-width:640px) { form { grid-template-columns: 1fr 1fr; } }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0; min-height: 100vh;
+      font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 85% -10%, rgba(125, 211, 252, .08), transparent 60%),
+        radial-gradient(900px 400px at -10% 10%, rgba(94, 234, 212, .06), transparent 60%),
+        var(--bg);
+      color: var(--text);
+    }
+    a { color: var(--accent); }
+    :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 8px; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 28px 20px 48px; }
+
+    /* Header */
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-end; margin-bottom: 24px; }
+    .brand h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); max-width: 620px; }
+    .summary { display: flex; gap: 10px; flex-wrap: wrap; }
+    .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 120px; }
+    .stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+
+    /* Layout */
+    .grid { display: grid; grid-template-columns: minmax(280px, 340px) 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+    .card h2 { margin: 0 0 4px; font-size: 16px; }
+    .card .hint { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+
+    /* Form */
+    form { display: grid; gap: 12px; }
+    label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+    input {
+      width: 100%; background: #0a1118; color: var(--text); border: 1px solid var(--line);
+      border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 15px;
+    }
+    input:focus { border-color: var(--accent); outline: none; box-shadow: var(--focus); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button {
+      font: inherit; font-weight: 600; font-size: 14px; border-radius: 10px; padding: 10px 14px;
+      cursor: pointer; border: 1px solid transparent; transition: background .15s, transform .05s;
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .55; cursor: default; }
+    .primary { background: var(--accent); color: #062033; }
+    .primary:hover:not(:disabled) { background: #a5e4ff; }
+    .ghost { background: transparent; color: var(--accent); border-color: var(--line); }
+    .ghost:hover:not(:disabled) { background: var(--surface-2); }
+    .danger { background: transparent; color: var(--risk); border-color: var(--line); }
+    .danger:hover:not(:disabled) { background: rgba(251, 113, 133, .08); }
+    .msg { min-height: 20px; font-size: 13px; color: var(--muted); }
+    .msg.ok { color: var(--clear); } .msg.err { color: var(--risk); }
+
+    /* Status */
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .pill.risk { background: rgba(251, 113, 133, .14); color: var(--risk); }
+    .pill.clear { background: rgba(94, 234, 212, .12); color: var(--clear); }
+    .pill.no_data { background: rgba(251, 191, 36, .12); color: var(--warn); }
+    .pill.pending { background: rgba(143, 163, 184, .12); color: var(--muted); }
+
+    /* Watch cards */
+    .watches { display: grid; gap: 14px; }
+    .watch { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+    .watch.is-risk { border-color: rgba(251, 113, 133, .45); }
+    .watch-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+    .watch-title { font-size: 17px; font-weight: 650; margin: 0; }
+    .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .meta b { color: var(--text); font-weight: 600; }
+    .chart { margin-top: 14px; }
+    .chart svg { width: 100%; height: 150px; display: block; }
+    .chart-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+    .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    .actions { display: flex; gap: 8px; margin-top: 12px; }
+
+    /* States */
+    .empty { text-align: center; color: var(--muted); padding: 36px 18px; border: 1px dashed var(--line); border-radius: var(--radius); }
+    .empty strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
+    .skeleton { height: 150px; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border: 1px solid var(--line); }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    .banner { background: rgba(251, 113, 133, .1); border: 1px solid rgba(251, 113, 133, .35); color: #fecdd3; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; display: none; }
+    .banner.show { display: block; }
+    @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+    footer { margin-top: 32px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    footer code { color: var(--text); }
   </style>
 </head>
 <body>
-  <header>
-    <h1>Fog Mode</h1>
-    <p class="tag">Save the places you travel from. Fog Mode checks the visibility forecast every 15 minutes and emails you when fog is likely to drop it below your threshold.</p>
-  </header>
-
-  <main>
-    <section>
-      <h2>Add a watch point</h2>
-      <p class="tag" style="margin:0 0 12px">Anyone can view the list. Adding or removing a watch point needs the admin key.</p>
-      <form id="watch-form">
-        <label style="grid-column:1/-1">Admin key
-          <input id="admin-key" type="password" autocomplete="off" placeholder="Required to add or remove" value="">
-        </label>
-        <label>Name
-          <input id="label" name="label" maxlength="60" placeholder="e.g. Home - Koramangala" required>
-        </label>
-        <label>Latitude
-          <input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" required>
-        </label>
-        <label>Longitude
-          <input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" required>
-        </label>
-        <label>Alert below (m)
-          <input id="threshold" name="thresholdMeters" type="number" step="100" min="100" max="20000" value="1000" required>
-        </label>
-        <div class="row" style="grid-column:1/-1">
-          <button type="submit" id="save-btn">Add watch point</button>
-          <button type="button" class="secondary" id="locate-btn">Use my location</button>
-        </div>
-        <div class="msg" id="form-msg" role="status"></div>
-      </form>
-    </section>
-
-    <section>
-      <div class="row" style="justify-content:space-between">
-        <h2 style="margin:0">Your watch points</h2>
-        <button class="secondary" id="refresh-btn" type="button">Refresh</button>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>Fog Watch</h1>
+        <p>Visibility forecasts for the places you leave from. We check every 15 minutes and email you when fog is likely to drop visibility below your limit.</p>
       </div>
-      <div id="list" style="margin-top:8px"></div>
-      <div class="msg" id="list-msg" role="status"></div>
-    </section>
-  </main>
+      <div class="summary" aria-live="polite">
+        <div class="stat"><b id="stat-total">–</b><span>Watch points</span></div>
+        <div class="stat"><b id="stat-risk">–</b><span>Fog risk now</span></div>
+        <div class="stat"><b id="stat-checked">–</b><span>Last check</span></div>
+      </div>
+    </header>
 
-  <footer>Built on AWS: Lambda, API Gateway, DynamoDB, EventBridge, SNS. Visibility data from Open-Meteo.</footer>
+    <div class="banner" id="global-banner" role="alert"></div>
+
+    <div class="grid">
+      <section class="card" aria-labelledby="add-title">
+        <h2 id="add-title">Add a watch point</h2>
+        <p class="hint">Anyone can view the list. Adding or removing needs the owner's admin key.</p>
+        <form id="watch-form" novalidate>
+          <label>Name
+            <input id="label" name="label" maxlength="60" placeholder="e.g. Home · Koramangala" required>
+          </label>
+          <div class="row2">
+            <label>Latitude
+              <input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" inputmode="decimal" required>
+            </label>
+            <label>Longitude
+              <input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" inputmode="decimal" required>
+            </label>
+          </div>
+          <label>Alert when visibility drops below (metres)
+            <input id="threshold" name="thresholdMeters" type="number" step="100" min="100" max="20000" value="1000" required>
+          </label>
+          <div class="row-actions">
+            <button type="submit" class="primary" id="save-btn">Add watch point</button>
+            <button type="button" class="ghost" id="locate-btn">Use my location</button>
+          </div>
+          <div class="msg" id="form-msg" role="status"></div>
+        </form>
+
+        <details style="margin-top:16px">
+          <summary style="cursor:pointer;color:var(--muted);font-size:13px">Owner admin key</summary>
+          <label style="margin-top:10px">Admin key (kept for this browser tab only)
+            <input id="admin-key" type="password" autocomplete="off" placeholder="Needed to add or remove">
+          </label>
+        </details>
+      </section>
+
+      <section aria-labelledby="list-title">
+        <div class="row-actions" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h2 id="list-title" style="margin:0;font-size:16px">Your watch points</h2>
+          <button type="button" class="ghost" id="refresh-btn">Refresh</button>
+        </div>
+        <div id="list" class="watches" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <footer>
+      Forecast data: <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (hourly visibility, no key).
+      Alerts are sent by email through Amazon SNS only when fog risk starts or clears.
+      Built on AWS Lambda, API Gateway, DynamoDB, EventBridge and SNS. Forecasts can be wrong; leave early when in doubt.
+    </footer>
+  </div>
 
   <script>
-    const KEY_STORE = "fogModeAdminKey";
-    const adminKeyInput = () => document.getElementById("admin-key");
+    const KEY_STORE = "fogWatchAdminKey";
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const MAX_VISIBILITY = 24000;
+    const $ = (id) => document.getElementById(id);
 
-    const api = (path, options = {}) => {
+    const keyInput = $("admin-key");
+    if (sessionStorage.getItem(KEY_STORE)) keyInput.value = sessionStorage.getItem(KEY_STORE);
+    keyInput.addEventListener("change", () => sessionStorage.setItem(KEY_STORE, keyInput.value.trim()));
+
+    async function api(path, options = {}) {
       const headers = { "Content-Type": "application/json" };
-      const key = sessionStorage.getItem(KEY_STORE);
-      if (options.method && options.method !== "GET" && key) headers["X-Admin-Key"] = key;
-      return fetch(path, { ...options, headers }).then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (res.status === 401) throw new Error("Admin key is missing or wrong. Enter it in the Admin key field and try again.");
-        if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
-        return data;
-      });
-    };
-
-    const formMsg = document.getElementById("form-msg");
-    const listMsg = document.getElementById("list-msg");
-    const list = document.getElementById("list");
-
-    function setMsg(el, text, kind) {
-      el.textContent = text;
-      el.className = "msg" + (kind ? " " + kind : "");
+      const method = options.method || "GET";
+      if (method !== "GET") {
+        const key = keyInput.value.trim();
+        if (!key) throw new Error("Enter the admin key (in the Owner admin key panel) to change watch points.");
+        headers["X-Admin-Key"] = key;
+      }
+      let res;
+      try {
+        res = await fetch(path, { ...options, headers });
+      } catch {
+        throw new Error("Could not reach the server. Check your connection and try again.");
+      }
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401) throw new Error("The admin key is wrong. Check it and try again.");
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+      return data;
     }
 
-    function badge(watch) {
+    function fmtMetres(m) {
+      if (m == null) return "–";
+      return m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m)} m`;
+    }
+    function fmtHour(iso) {
+      return new Date(iso + "Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+    function fmtAgo(iso) {
+      if (!iso) return "not yet";
+      const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+      if (mins < 1) return "just now";
+      if (mins < 60) return `${mins} min ago`;
+      return `${Math.round(mins / 60)} h ago`;
+    }
+
+    const STATUS = {
+      risk: "Fog risk",
+      clear: "Clear",
+      no_data: "No forecast data",
+      pending: "Waiting for first check",
+    };
+
+    function pill(status) {
       const span = document.createElement("span");
-      if (!watch.checkedAt) {
-        span.className = "badge pending";
-        span.textContent = "Waiting for first check";
-      } else if (watch.atRisk) {
-        span.className = "badge risk";
-        span.textContent = "Fog risk";
-      } else {
-        span.className = "badge ok";
-        span.textContent = "Clear";
-      }
+      span.className = `pill ${status in STATUS ? status : "pending"}`;
+      span.textContent = STATUS[status] || STATUS.pending;
       return span;
     }
 
-    function renderWatches(watches) {
+    // Timeline: one bar per forecast hour, coloured by whether it is under the threshold.
+    function timelineSvg(watch) {
+      const points = (watch.forecast || []).filter((p) => p.visibilityM != null);
+      const svg = document.createElementNS(SVG_NS, "svg");
+      const W = 600, H = 150, pad = 18, top = 6;
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("role", "img");
+      const title = document.createElementNS(SVG_NS, "title");
+      title.textContent = points.length
+        ? `Visibility forecast for the next hours, alert threshold ${fmtMetres(watch.thresholdMeters)}`
+        : "No visibility forecast available";
+      svg.appendChild(title);
+
+      if (!points.length) {
+        const t = document.createElementNS(SVG_NS, "text");
+        t.setAttribute("x", W / 2); t.setAttribute("y", H / 2);
+        t.setAttribute("text-anchor", "middle");
+        t.setAttribute("fill", "#8fa3b8");
+        t.setAttribute("font-size", "13");
+        t.textContent = "No visibility data for this location yet";
+        svg.appendChild(t);
+        return svg;
+      }
+
+      const scaleMax = Math.min(MAX_VISIBILITY, Math.max(watch.thresholdMeters * 2, ...points.map((p) => p.visibilityM)));
+      const plotH = H - top - pad;
+      const y = (v) => top + plotH - (Math.min(v, scaleMax) / scaleMax) * plotH;
+      const slot = (W - 8) / points.length;
+      const barW = Math.max(6, slot - 8);
+
+      points.forEach((p, i) => {
+        const x = 4 + i * slot + (slot - barW) / 2;
+        const yy = y(p.visibilityM);
+        const rect = document.createElementNS(SVG_NS, "rect");
+        rect.setAttribute("x", x.toFixed(1));
+        rect.setAttribute("y", yy.toFixed(1));
+        rect.setAttribute("width", barW.toFixed(1));
+        rect.setAttribute("height", (top + plotH - yy).toFixed(1));
+        rect.setAttribute("rx", "3");
+        rect.setAttribute("fill", p.visibilityM < watch.thresholdMeters ? "#fb7185" : "#5eead4");
+        rect.setAttribute("opacity", p.visibilityM < watch.thresholdMeters ? "0.95" : "0.7");
+        const tip = document.createElementNS(SVG_NS, "title");
+        tip.textContent = `${fmtHour(p.time)}: ${fmtMetres(p.visibilityM)}`;
+        rect.appendChild(tip);
+        svg.appendChild(rect);
+      });
+
+      const ty = y(watch.thresholdMeters);
+      const line = document.createElementNS(SVG_NS, "line");
+      line.setAttribute("x1", 0); line.setAttribute("x2", W);
+      line.setAttribute("y1", ty.toFixed(1)); line.setAttribute("y2", ty.toFixed(1));
+      line.setAttribute("stroke", "#fbbf24");
+      line.setAttribute("stroke-dasharray", "6 5");
+      line.setAttribute("stroke-width", "1.5");
+      svg.appendChild(line);
+      return svg;
+    }
+
+    function watchCard(w) {
+      const card = document.createElement("article");
+      card.className = "watch" + (w.status === "risk" ? " is-risk" : "");
+
+      const head = document.createElement("div");
+      head.className = "watch-head";
+      const titleBox = document.createElement("div");
+      const title = document.createElement("h3");
+      title.className = "watch-title";
+      title.textContent = w.label;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const lowest = w.worstVisibilityM != null
+        ? `Lowest next 6 h: <b>${fmtMetres(w.worstVisibilityM)}</b> at ${w.worstAt ? fmtHour(w.worstAt) : "–"}`
+        : "Lowest next 6 h: –";
+      meta.innerHTML = `${lowest} · Alert below <b>${fmtMetres(w.thresholdMeters)}</b>`;
+      titleBox.append(title, meta);
+      head.append(titleBox, pill(w.status || "pending"));
+
+      const chart = document.createElement("div");
+      chart.className = "chart";
+      chart.appendChild(timelineSvg(w));
+      const foot = document.createElement("div");
+      foot.className = "chart-foot";
+      const first = w.forecast && w.forecast[0] ? fmtHour(w.forecast[0].time) : "";
+      const last = w.forecast && w.forecast.length ? fmtHour(w.forecast[w.forecast.length - 1].time) : "";
+      foot.innerHTML = `<span>${first}</span><span>Checked ${fmtAgo(w.checkedAt)}</span><span>${last}</span>`;
+      chart.appendChild(foot);
+
+      const legend = document.createElement("div");
+      legend.className = "legend";
+      legend.innerHTML = `<span><i style="background:#5eead4"></i>Above limit</span>
+        <span><i style="background:#fb7185"></i>Below limit</span>
+        <span><i style="background:transparent;border:1px dashed #fbbf24;height:0;width:14px"></i>Your limit</span>`;
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "danger";
+      del.textContent = "Remove";
+      del.setAttribute("aria-label", `Remove ${w.label}`);
+      del.addEventListener("click", () => removeWatch(w.routeId, del, w.label));
+      actions.appendChild(del);
+
+      card.append(head, chart, legend, actions);
+      return card;
+    }
+
+    function renderSummary(watches) {
+      $("stat-total").textContent = watches.length;
+      $("stat-risk").textContent = watches.filter((w) => w.status === "risk").length;
+      const checks = watches.map((w) => w.checkedAt).filter(Boolean).sort();
+      $("stat-checked").textContent = checks.length ? fmtAgo(checks[checks.length - 1]) : "–";
+    }
+
+    function renderList(watches) {
+      const list = $("list");
       list.textContent = "";
       if (!watches.length) {
-        const p = document.createElement("p");
-        p.className = "empty";
-        p.textContent = "No watch points yet. Add one above.";
-        list.appendChild(p);
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.innerHTML = "<strong>No watch points yet</strong>Add the place you leave from. You'll see its six-hour visibility outlook here.";
+        list.appendChild(empty);
         return;
       }
-      for (const w of watches) {
-        const row = document.createElement("div");
-        row.className = "watch";
+      watches.forEach((w) => list.appendChild(watchCard(w)));
+    }
 
-        const info = document.createElement("div");
-        const name = document.createElement("strong");
-        name.textContent = w.label;
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        const worst = w.worstVisibilityM != null ? ` · lowest next 6h: ${w.worstVisibilityM} m` : "";
-        meta.textContent = `Alert below ${w.thresholdMeters} m${worst}`;
-        info.append(name, meta);
-
-        const actions = document.createElement("div");
-        actions.className = "row";
-        const del = document.createElement("button");
-        del.className = "danger";
-        del.type = "button";
-        del.textContent = "Remove";
-        del.addEventListener("click", () => removeWatch(w.routeId, del));
-        actions.append(badge(w), del);
-
-        row.append(info, actions);
-        list.appendChild(row);
+    function showLoading() {
+      const list = $("list");
+      list.textContent = "";
+      for (let i = 0; i < 2; i++) {
+        const s = document.createElement("div");
+        s.className = "skeleton";
+        s.setAttribute("aria-hidden", "true");
+        list.appendChild(s);
       }
     }
 
+    let loadedOnce = false;
     async function loadWatches() {
+      if (!loadedOnce) showLoading();
       try {
         const data = await api("/api/watches");
-        renderWatches(data.watches);
-        setMsg(listMsg, "");
+        renderSummary(data.watches);
+        renderList(data.watches);
+        loadedOnce = true;
+        $("global-banner").classList.remove("show");
       } catch (err) {
-        setMsg(listMsg, err.message, "err");
+        const banner = $("global-banner");
+        banner.textContent = err.message;
+        banner.classList.add("show");
+        if (!loadedOnce) $("list").textContent = "";
       }
     }
 
-    async function removeWatch(id, button) {
+    async function removeWatch(id, button, label) {
+      if (!confirm(`Remove "${label}"? You will stop getting alerts for it.`)) return;
       button.disabled = true;
       try {
         await api(`/api/watches/${encodeURIComponent(id)}`, { method: "DELETE" });
         await loadWatches();
       } catch (err) {
-        setMsg(listMsg, err.message, "err");
+        $("global-banner").textContent = err.message;
+        $("global-banner").classList.add("show");
         button.disabled = false;
       }
     }
 
-    document.getElementById("watch-form").addEventListener("submit", async (event) => {
+    function setMsg(text, kind) {
+      const el = $("form-msg");
+      el.textContent = text;
+      el.className = "msg" + (kind ? " " + kind : "");
+    }
+
+    function validate(payload) {
+      if (!payload.label) return "Give this place a name.";
+      if (!Number.isFinite(payload.latitude) || payload.latitude < -90 || payload.latitude > 90) return "Latitude must be between -90 and 90.";
+      if (!Number.isFinite(payload.longitude) || payload.longitude < -180 || payload.longitude > 180) return "Longitude must be between -180 and 180.";
+      if (!Number.isFinite(payload.thresholdMeters) || payload.thresholdMeters < 100 || payload.thresholdMeters > 20000) return "Alert limit must be between 100 and 20000 metres.";
+      return null;
+    }
+
+    $("watch-form").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const form = event.target;
-      const btn = document.getElementById("save-btn");
+      const btn = $("save-btn");
       const payload = {
-        label: form.label.value.trim(),
-        latitude: Number(form.latitude.value),
-        longitude: Number(form.longitude.value),
-        thresholdMeters: Number(form.thresholdMeters.value),
+        label: $("label").value.trim(),
+        latitude: Number($("latitude").value),
+        longitude: Number($("longitude").value),
+        thresholdMeters: Number($("threshold").value),
       };
+      const problem = validate(payload);
+      if (problem) { setMsg(problem, "err"); return; }
+
       btn.disabled = true;
-      if (adminKeyInput().value) sessionStorage.setItem(KEY_STORE, adminKeyInput().value);
-      setMsg(formMsg, "Saving...");
+      setMsg("Saving…");
       try {
         await api("/api/watches", { method: "POST", body: JSON.stringify(payload) });
-        form.reset();
-        form.thresholdMeters.value = "1000";
-        setMsg(formMsg, "Watch point added. Its first check runs within 15 minutes.", "ok");
+        event.target.reset();
+        $("threshold").value = "1000";
+        setMsg("Added. Its first forecast check runs within 15 minutes.", "ok");
         await loadWatches();
       } catch (err) {
-        setMsg(formMsg, err.message, "err");
+        setMsg(err.message, "err");
       } finally {
         btn.disabled = false;
       }
     });
 
-    document.getElementById("locate-btn").addEventListener("click", () => {
-      if (!navigator.geolocation) {
-        setMsg(formMsg, "Location is not available in this browser. Enter coordinates instead.", "err");
-        return;
-      }
-      setMsg(formMsg, "Getting your location...");
+    $("locate-btn").addEventListener("click", () => {
+      if (!navigator.geolocation) { setMsg("This browser can't share its location. Enter coordinates instead.", "err"); return; }
+      setMsg("Finding your location…");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          document.getElementById("latitude").value = pos.coords.latitude.toFixed(4);
-          document.getElementById("longitude").value = pos.coords.longitude.toFixed(4);
-          setMsg(formMsg, "Location filled in. Give it a name and save.", "ok");
+          $("latitude").value = pos.coords.latitude.toFixed(4);
+          $("longitude").value = pos.coords.longitude.toFixed(4);
+          setMsg("Location filled in. Name it and add it.", "ok");
         },
-        () => setMsg(formMsg, "Could not get your location. Enter coordinates instead.", "err"),
+        () => setMsg("Location permission was refused. Enter coordinates instead.", "err"),
         { timeout: 10000 }
       );
     });
 
-    document.getElementById("refresh-btn").addEventListener("click", loadWatches);
-    if (sessionStorage.getItem(KEY_STORE)) adminKeyInput().value = sessionStorage.getItem(KEY_STORE);
+    $("refresh-btn").addEventListener("click", loadWatches);
     loadWatches();
     setInterval(loadWatches, 60000);
   </script>

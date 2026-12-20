@@ -99,6 +99,50 @@ class AssessVisibilityTests(unittest.TestCase):
         self.assertFalse(result["atRisk"])
 
 
+class NoDataAndTimelineTests(unittest.TestCase):
+    NOW = datetime(2026, 12, 20, 2, 30, tzinfo=timezone.utc)
+
+    def test_no_values_in_window_is_no_data_not_clear(self):
+        result = fog.assess_visibility(["2026-12-20T02:00"], [None], self.NOW, threshold_m=1000)
+        self.assertEqual(result["status"], fog.STATUS_NO_DATA)
+        self.assertFalse(result["atRisk"])
+
+    def test_status_values(self):
+        times = ["2026-12-20T02:00"]
+        self.assertEqual(fog.assess_visibility(times, [300.0], self.NOW, 1000)["status"], fog.STATUS_RISK)
+        self.assertEqual(fog.assess_visibility(times, [5000.0], self.NOW, 1000)["status"], fog.STATUS_CLEAR)
+
+    def test_timeline_keeps_only_horizon_hours_in_order(self):
+        times = ["2026-12-20T01:00", "2026-12-20T02:00", "2026-12-20T03:00", "2026-12-20T09:00"]
+        values = [100.0, 800.0, None, 900.0]
+        timeline = fog.build_timeline(times, values, self.NOW)
+        self.assertEqual([p["time"] for p in timeline], ["2026-12-20T02:00", "2026-12-20T03:00"])
+        self.assertIsNone(timeline[1]["visibilityM"])
+
+    def test_to_json_safe_handles_nested_decimals(self):
+        from decimal import Decimal as D
+        item = {"status": "risk", "forecast": [{"time": "t", "visibilityM": D("812.5")}], "n": D("3")}
+        converted = fog.to_json_safe(item)
+        self.assertEqual(converted["forecast"][0]["visibilityM"], 812.5)
+        self.assertEqual(converted["n"], 3)
+        json.dumps(converted)  # must not raise
+
+    def test_fetch_pads_partial_response_instead_of_failing(self):
+        payload = {"hourly": {"time": ["2026-12-20T02:00", "2026-12-20T03:00"], "visibility": [700.0]}}
+        fake = mock.MagicMock()
+        fake.__enter__.return_value.read.return_value = json.dumps(payload).encode()
+        with mock.patch("fog.urllib.request.urlopen", return_value=fake):
+            times, vis = fog.fetch_visibility(12.9, 77.6)
+        self.assertEqual(vis, [700.0, None])
+
+    def test_fetch_handles_missing_visibility_key(self):
+        fake = mock.MagicMock()
+        fake.__enter__.return_value.read.return_value = json.dumps({"hourly": {"time": ["2026-12-20T02:00"]}}).encode()
+        with mock.patch("fog.urllib.request.urlopen", return_value=fake):
+            _, vis = fog.fetch_visibility(12.9, 77.6)
+        self.assertEqual(vis, [None])
+
+
 class FetchVisibilityTests(unittest.TestCase):
     def test_parses_open_meteo_response(self):
         payload = {"hourly": {"time": ["2026-12-20T02:00"], "visibility": [700.0]}}

@@ -8,6 +8,8 @@ Built for the AWS Winter Hacks (WeMakeDevs x AWS Builder Center), theme: *Build 
 ## Features
 
 - **Watch points:** name a place, give its coordinates, and set an alert threshold (default 1000 m).
+- **Six-hour timeline:** each place shows its next six forecast hours as bars, coloured against your own limit.
+- **Honest about missing data:** if the forecast has no visibility values, the place shows "No forecast data". It is never reported as "clear".
 - **Scheduled checks:** an EventBridge rule runs a Lambda every 15 minutes.
 - **Real data:** hourly visibility forecasts from [Open-Meteo](https://open-meteo.com/) (free, no key). Fog risk is flagged when visibility drops below your threshold in the next 6 hours.
 - **Alerts on change only:** one email when fog risk starts and one when it clears. No repeat spam.
@@ -53,7 +55,10 @@ fog-mode/
 │   ├── api.py             # HTTP handler: page, list, create, delete, admin check
 │   ├── checker.py         # Scheduled handler: forecast check + SNS alerts
 │   └── static/index.html  # Single-page frontend
-└── tests/test_fog.py      # Unit tests (validation, fog logic, API auth)
+├── tests/test_fog.py      # 34 unit tests (validation, fog logic, forecast parsing, API auth)
+├── tools/local_server.py  # Local runner: same handlers, in-memory table, live forecasts
+├── demo-video/            # Demo video (FogWatch-demo.mp4), slide builder script, screenshots
+├── WRITEUP.md, DEMO_SCRIPT.md, SUBMISSION.md, RESEARCH.md
 ```
 
 ## Security
@@ -70,6 +75,20 @@ fog-mode/
 - An AWS account with the services above enabled, and an AWS CLI profile signed in.
 - [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
 - Python 3.13 (for running the tests locally).
+
+## Run locally (no AWS account needed)
+
+```powershell
+python -m pip install boto3
+python tools/local_server.py --port 8080
+```
+
+Open http://127.0.0.1:8080/. This runs the same handler code as the deployed Lambdas, with two local stand-ins:
+
+- DynamoDB is an in-memory table, so data is lost when the process stops.
+- SNS prints alerts to the console. No email is sent.
+
+Forecasts are fetched live from Open-Meteo. Use the local admin key from `tools/local_server.py` (`ADMIN_KEY`), or set your own with `$env:ADMIN_KEY`. The `/local/check` route runs one forecast check on demand. It exists only in the local runner, not the deployed API.
 
 ## Run the tests
 

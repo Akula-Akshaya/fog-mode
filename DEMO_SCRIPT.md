@@ -1,31 +1,46 @@
-# Fog Mode: Demo script (under 3 minutes)
+# Fog Watch: demo script (under 3 minutes)
 
-Target length: about 2:40, leaving buffer. The demo must show where AWS fits, so every segment names a service on screen.
+The finished video is [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4), about 2 minutes 5 seconds long.
 
-| Time | Screen | Say | Show |
+**How it was made, stated plainly:** the video is a sequence of real screenshots of the running app, plus real output from the SAM CLI and the test runner. The narration uses a Windows text-to-speech voice (Microsoft Zira), not a human narrator. There is no background music. It is not a continuous screen recording. The video shows the local run, not a deployed cloud service.
+
+## Shot list
+
+| Slide | Time (approx.) | Content | Source |
 |---|---|---|---|
-| 0:00–0:15 | Title card (any slide) | "Fog Mode warns commuters before winter fog makes their commute dangerous." | Project name, team name |
-| 0:15–0:35 | Browser: Fog Mode page | "This is Fog Mode, running on AWS. Anyone can see the watch points. Changing them needs the admin key." | Scroll the page, point at the admin key field |
-| 0:35–1:05 | Page: add a watch point | "I'm adding my station. I give a name, use my location, and set the alert threshold to 1000 metres." | Fill the form, click **Use my location**, submit |
-| 1:05–1:25 | Page: the new card | "The card shows the status. It's waiting for its first check, which runs every 15 minutes through EventBridge." | Badge: "Waiting for first check" |
-| 1:25–1:50 | AWS console: EventBridge rule and Lambda | "EventBridge triggers the checker Lambda. It fetches the visibility forecast for each location, and saves the risk state in DynamoDB." | Rule `rate(15 minutes)`, `fog-mode-checker` function |
-| 1:50–2:15 | Email inbox | "When fog risk starts, SNS sends an email. When it clears, a second email. No repeats." | Alert email on screen |
-| 2:15–2:35 | Page: refresh, badge shows Fog risk or Clear | "The page shows the current status, with the lowest visibility expected in the next six hours." | Badge and the "lowest next 6h" line |
-| 2:35–2:50 | Architecture diagram | "Lambda, API Gateway, DynamoDB, EventBridge, SNS, all defined in one SAM template. The code is on GitHub." | Diagram from the README, repo URL |
+| 1 | 0:00–0:15 | Hook: fog and the commute | Slide |
+| 2 | 0:15–0:30 | Product: Fog Watch | Slide |
+| 3 | 0:30–0:55 | Live desktop app: a fog-risk card and a clear card, with the six-hour timeline | Headless Edge screenshot of the running local app, using live Open-Meteo data |
+| 4 | 0:55–1:10 | Mobile layout and the admin-key rule | Headless Edge screenshot, 390 px wide |
+| 5 | 1:10–1:30 | Architecture: API Gateway, Lambda, EventBridge, DynamoDB, SNS | Slide, matching the README |
+| 6 | 1:30–1:50 | AWS SAM CLI: validate and build, with the real output | Slide quoting real `sam` output |
+| 7 | 1:50–2:00 | Tests: 34 pass | Slide quoting real test output |
+| 8 | 2:00–2:05 | Limits, next steps, close | Slide |
 
-## Before recording
+## Talking points
 
-- [ ] Deploy and confirm the SNS subscription email.
-- [ ] Add a watch point the night before, so the first check has already run.
-- [ ] Pick a location where the forecast shows some low visibility, or lower the threshold so an alert fires. Don't fake the data.
-- [ ] Hide the admin key, or enter it off camera.
-- [ ] Close unrelated tabs and notifications.
-- [ ] Record at 1080p. Upload to YouTube as **Unlisted**, check the link in a signed-out window, and keep it under three minutes.
+- Weather apps show a city forecast. Fog Watch checks the place you leave from.
+- Each bar is one forecast hour, coloured against your own limit.
+- Missing forecast data is shown as "No forecast data", never as "clear".
+- Alerts are sent on state change only.
+- Writes need an admin key. Viewing is public.
+- SAM validates and builds the template and both functions. The cloud deployment is not live yet.
 
-## Recording checklist (screens and workflows)
+## What to say about what is not shown
 
-1. The page: list, add form, admin key field.
-2. Add a watch point, using location and threshold.
-3. The EventBridge rule and the checker Lambda in the AWS console.
-4. The alert email.
-5. The architecture diagram.
+- The stack is not deployed to AWS, so the live API and the SNS email are not shown.
+- The alert shown in the local run was printed to the console, not emailed.
+
+## Rebuilding the video
+
+From the `fog-mode` folder, with ffmpeg on the PATH and the local server running on port 8080 (only needed to re-capture screenshots):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\demo-video\build_video.ps1
+```
+
+The script builds the slides from `demo-video/frames`, generates narration with Windows speech synthesis, and writes `demo-video/FogWatch-demo.mp4`.
+
+## YouTube upload
+
+Not done yet. The upload needs a signed-in YouTube account, and the video should be checked by a person before it is published as unlisted.

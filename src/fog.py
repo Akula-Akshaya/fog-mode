@@ -23,6 +23,10 @@ MAX_THRESHOLD_M = 20000
 MAX_LABEL_LENGTH = 60
 MAX_WATCHES = 20
 HTTP_TIMEOUT_SECONDS = 5
+STATUS_RISK = "risk"
+STATUS_CLEAR = "clear"
+STATUS_NO_DATA = "no_data"
+STATUS_PENDING = "pending"
 
 
 class ValidationError(ValueError):
@@ -104,12 +108,40 @@ def assess_visibility(
             worst_value = float(value)
             worst_time = raw_time
 
-    at_risk = worst_value is not None and worst_value < threshold_m
+    if worst_value is None:
+        # No usable visibility values in the window: never report "clear" in this case.
+        status = STATUS_NO_DATA
+    elif worst_value < threshold_m:
+        status = STATUS_RISK
+    else:
+        status = STATUS_CLEAR
     return {
-        "atRisk": at_risk,
+        "status": status,
+        "atRisk": status == STATUS_RISK,
         "worstVisibilityM": round(worst_value, 1) if worst_value is not None else None,
         "worstAt": worst_time,
     }
+
+
+def build_timeline(
+    times: list[str],
+    visibility_m: list[float | None],
+    now_utc: datetime,
+    horizon_hours: int = HORIZON_HOURS,
+) -> list[dict[str, Any]]:
+    """Return the forecast hours in the horizon as [{time, visibilityM}] for charting."""
+    if now_utc.tzinfo is not None:
+        now_utc = now_utc.astimezone(timezone.utc).replace(tzinfo=None)
+    window_start = now_utc.replace(minute=0, second=0, microsecond=0)
+    window_end = now_utc + timedelta(hours=horizon_hours)
+    timeline = []
+    for raw_time, value in zip(times, visibility_m):
+        hour = datetime.fromisoformat(raw_time)
+        if window_start <= hour < window_end:
+            timeline.append(
+                {"time": raw_time, "visibilityM": round(float(value), 1) if value is not None else None}
+            )
+    return timeline
 
 
 def fetch_visibility(latitude: float, longitude: float) -> tuple[list[str], list[float | None]]:
@@ -129,8 +161,13 @@ def fetch_visibility(latitude: float, longitude: float) -> tuple[list[str], list
     )
     with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
         payload = json.loads(response.read().decode("utf-8"))
-    hourly = payload["hourly"]
-    return list(hourly["time"]), list(hourly["visibility"])
+    hourly = payload.get("hourly") or {}
+    times = list(hourly.get("time", []))
+    values = list(hourly.get("visibility", []))
+    if len(values) != len(times):
+        # Malformed or partial response: pad so downstream logic sees "no data", not a crash.
+        values = (values + [None] * len(times))[: len(times)]
+    return times, values
 
 
 def new_watch_item(data: dict[str, Any], created_at: str) -> dict[str, Any]:
@@ -141,18 +178,20 @@ def new_watch_item(data: dict[str, Any], created_at: str) -> dict[str, Any]:
         "latitude": Decimal(str(data["latitude"])),
         "longitude": Decimal(str(data["longitude"])),
         "thresholdMeters": Decimal(str(data["thresholdMeters"])),
+        "status": STATUS_PENDING,
         "atRisk": False,
         "worstVisibilityM": None,
+        "forecast": [],
         "createdAt": created_at,
     }
 
 
-def to_json_safe(item: dict[str, Any]) -> dict[str, Any]:
-    """Convert DynamoDB Decimal values to plain numbers for JSON responses."""
-    result: dict[str, Any] = {}
-    for key, value in item.items():
-        if isinstance(value, Decimal):
-            result[key] = int(value) if value == value.to_integral_value() else float(value)
-        else:
-            result[key] = value
-    return result
+def to_json_safe(value: Any) -> Any:
+    """Recursively convert DynamoDB Decimal values to plain numbers for JSON responses."""
+    if isinstance(value, Decimal):
+        return int(value) if value == value.to_integral_value() else float(value)
+    if isinstance(value, dict):
+        return {key: to_json_safe(inner) for key, inner in value.items()}
+    if isinstance(value, list):
+        return [to_json_safe(inner) for inner in value]
+    return value

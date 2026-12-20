@@ -1,5 +1,6 @@
 # Build output and local tooling
 .aws-sam/
+demo-video/work/
 __pycache__/
 *.pyc
 .venv/
