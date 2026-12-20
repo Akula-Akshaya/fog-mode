@@ -1,4 +1,4 @@
-# Fog Watch: visibility alerts for winter commutes
+﻿# Fog Watch: visibility alerts for winter commutes
 
 ## Problem
 
@@ -51,7 +51,7 @@ The core logic (validation, status and timeline calculation, the admin check) is
 
 | Claim | How it was checked | Result |
 |---|---|---|
-| Core logic and API rules work | `python -m unittest discover -s tests` | 34 tests, all pass |
+| Core logic, API rules, and alert workflow work | `python -m unittest discover -s tests` | 42 tests, all pass (34 unit, 8 checker-workflow) |
 | SAM template is valid | `sam validate --template-file template.yaml` | "is a valid SAM Template" |
 | Functions package correctly | `sam build --no-use-container` | "Build Succeeded" for ApiFunction and CheckerFunction (python3.13) |
 | Real forecast data is fetched and processed | Local run of the same handlers, checking live Open-Meteo data | Delhi and Jaipur checks completed; Delhi was flagged when its limit was set to 6 km |

@@ -1,4 +1,4 @@
-"""HTTP API handler for Fog Mode (API Gateway HTTP API, payload format 2.0)."""
+﻿"""HTTP API handler for Fog Watch (API Gateway HTTP API, payload format 2.0)."""
 
 from __future__ import annotations
 

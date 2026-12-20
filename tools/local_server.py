@@ -53,11 +53,17 @@ class InMemoryTable:
     def update_item(self, Key, UpdateExpression, ExpressionAttributeValues, ExpressionAttributeNames=None):
         names = ExpressionAttributeNames or {}
         item = self.items[Key["routeId"]]
-        body = re.sub(r"^SET\s+", "", UpdateExpression)
-        for assignment in body.split(","):
+        set_part, remove_part = "", ""
+        match = re.match(r"^\s*SET\s+(.*?)(\s+REMOVE\s+(.*))?$", UpdateExpression)
+        if match:
+            set_part, remove_part = match.group(1) or "", match.group(3) or ""
+        elif UpdateExpression.strip().startswith("REMOVE"):
+            remove_part = UpdateExpression.strip()[len("REMOVE"):]
+        for assignment in filter(None, (part.strip() for part in set_part.split(","))):
             left, right = [part.strip() for part in assignment.split("=")]
-            attr = names.get(left, left)
-            item[attr] = ExpressionAttributeValues[right]
+            item[names.get(left, left)] = ExpressionAttributeValues[right]
+        for attr in filter(None, (part.strip() for part in remove_part.split(","))):
+            item.pop(names.get(attr, attr), None)
 
 
 class InMemoryDynamo:

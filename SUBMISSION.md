@@ -1,4 +1,4 @@
-# Submission checklist: Fog Watch (AWS Winter Hacks)
+﻿# Submission checklist: Fog Watch (AWS Winter Hacks)
 
 Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) and [rules](https://www.wemakedevs.org/aws/winter/rules). Deadline: midnight IST, Sunday December 20, 2026.
 
@@ -20,7 +20,7 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 
 | Check | Result |
 |---|---|
-| Unit tests: `python -m unittest discover -s tests` | 34 tests, all pass |
+| Unit tests: `python -m unittest discover -s tests` | 42 tests, all pass (34 unit, 8 checker-workflow) |
 | Template: `sam validate` | Valid SAM template |
 | Build: `sam build --no-use-container` | Build Succeeded (ApiFunction, CheckerFunction) |
 | Local end-to-end run with live Open-Meteo data | Works: create, check, timeline, and the no-data path (tests) |
@@ -43,7 +43,7 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 | Idea and impact | Visibility alerts for specific commute locations, with a six-hour timeline | Forecast-based; not live train status |
 | Built on AWS | SAM CLI used and shown; Lambda, API Gateway, DynamoDB, EventBridge, SNS in the template | Cloud stack not deployed (account blocked) |
 | Design and usability | Timeline against the user's limit; clear status states; responsive layout | Not tested on physical devices |
-| Execution | 34 passing tests; end-to-end local run on live data | No live cloud run |
+| Execution | 42 passing tests (including SNS-failure and retry); end-to-end local run on live data | No live cloud run |
 | Demo video | Under 3 minutes, real screenshots and real command output | Screenshot-based, synthetic narration, no music |
 
 ## Final steps for the team

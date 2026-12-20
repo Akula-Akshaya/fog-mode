@@ -321,7 +321,7 @@
       foot.className = "chart-foot";
       const first = w.forecast && w.forecast[0] ? fmtHour(w.forecast[0].time) : "";
       const last = w.forecast && w.forecast.length ? fmtHour(w.forecast[w.forecast.length - 1].time) : "";
-      foot.innerHTML = `<span>${first}</span><span>Checked ${fmtAgo(w.checkedAt)}</span><span>${last}</span>`;
+      foot.innerHTML = `<span>${first}</span><span>Forecast, checked ${fmtAgo(w.checkedAt)}</span><span>${last}</span>`;
       chart.appendChild(foot);
 
       const legend = document.createElement("div");

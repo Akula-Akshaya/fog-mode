@@ -1,4 +1,4 @@
-"""Core fog-risk logic for Fog Mode.
+﻿"""Core fog-risk logic for Fog Watch.
 
 Pure functions only (no AWS calls) so they can be unit tested. Visibility
 data comes from the Open-Meteo forecast API, which is free and needs no key.

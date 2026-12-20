@@ -1,7 +1,7 @@
-# Fog Mode
+﻿# Fog Watch
 
 **Winter commute fog alerts, built on AWS.**
-Save the places you travel from. Fog Mode checks the visibility forecast every 15 minutes and emails you when fog is likely to drop it below your threshold, so you can leave early or check your connection before you set out.
+Save the places you travel from. Fog Watch checks the visibility forecast every 15 minutes and emails you when fog is likely to drop it below your threshold, so you can leave early or check your connection before you set out.
 
 Built for the AWS Winter Hacks (WeMakeDevs x AWS Builder Center), theme: *Build for winter, run it on AWS.*
 
@@ -35,7 +35,7 @@ flowchart LR
 
 ### AWS services used
 
-| Service | Role in Fog Mode |
+| Service | Role in Fog Watch |
 |---|---|
 | **Amazon API Gateway (HTTP API)** | Public entry point for the page and the JSON API |
 | **AWS Lambda** (2 functions, Python 3.13) | `fog-mode-api` serves the page and CRUD; `fog-mode-checker` runs the fog check |
@@ -49,17 +49,37 @@ flowchart LR
 
 ```
 fog-mode/
-├── template.yaml          # SAM template: all AWS resources
-├── src/
-│   ├── fog.py             # Pure fog-risk and validation logic (no AWS calls)
-│   ├── api.py             # HTTP handler: page, list, create, delete, admin check
-│   ├── checker.py         # Scheduled handler: forecast check + SNS alerts
+─── template.yaml          # SAM template: all AWS resources
+─── src/
+│   ─── fog.py             # Pure fog-risk and validation logic (no AWS calls)
+│   ─── api.py             # HTTP handler: page, list, create, delete, admin check
+│   ─── checker.py         # Scheduled handler: forecast check + SNS alerts
 │   └── static/index.html  # Single-page frontend
-├── tests/test_fog.py      # 34 unit tests (validation, fog logic, forecast parsing, API auth)
-├── tools/local_server.py  # Local runner: same handlers, in-memory table, live forecasts
-├── demo-video/            # Demo video (FogWatch-demo.mp4), slide builder script, screenshots
-├── WRITEUP.md, DEMO_SCRIPT.md, SUBMISSION.md, RESEARCH.md
+─── tests/test_fog.py      # 34 unit tests (validation, fog logic, forecast parsing, API auth)
+─── tools/local_server.py  # Local runner: same handlers, in-memory table, live forecasts
+─── demo-video/            # Demo video (FogWatch-demo.mp4), slide builder script, screenshots
+─── WRITEUP.md, DEMO_SCRIPT.md, SUBMISSION.md, RESEARCH.md
 ```
+
+## Limitations (please read before judging)
+
+- **Forecast, not observation.** Alerts use Open-Meteo's *forecast* of visibility. They are not readings from a sensor at the location, and fog can form between forecast hours.
+- **No transport data.** Fog Watch does not know about trains, buses, routes or departure times. It is a visibility monitor, not a commute planner.
+- **Not deployed to AWS.** The SAM template is validated and built. The stack has not been deployed to the team's AWS account, so the live API, DynamoDB, EventBridge schedule and SNS email have not been tested in the cloud. The local runner substitutes an in-memory table and console output for SNS.
+- **Alerts are at-least-once.** If the SNS publish succeeds but the follow-up database update fails, the alert can be sent again on the next run. A stored alert is never dropped.
+- **Single shared admin key.** There are no user accounts. Anyone who can read the page can see every watch point's label and coordinates. Anyone with the admin key can change them.
+- **Watch-point cap is checked, not enforced atomically.** Two simultaneous requests at the limit could both succeed. A conditional counter would fix this; it is not implemented.
+- **Mobile is tested in browser emulation only**, not on physical devices.
+
+## Reliability design (alert delivery)
+
+Alerts use an outbox pattern, implemented in `src/checker.py`:
+
+1. The new risk state and the alert text are written together to DynamoDB as `pendingAlert`.
+2. The alert is published to SNS.
+3. Only after SNS accepts it is `pendingAlert` removed.
+
+If SNS fails, the alert stays stored and the next run delivers it before evaluating anything else. A watch point with an undelivered alert is not re-evaluated until that alert has gone out, so an older alert is never overwritten. The checker tests in `tests/test_checker.py` cover SNS failure and recovery, DynamoDB failure on one item, and Open-Meteo timeouts.
 
 ## Security
 

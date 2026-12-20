@@ -1,6 +1,6 @@
-AWSTemplateFormatVersion: "2010-09-09"
+﻿AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
-Description: Fog Mode - winter fog risk alerts for commuters (AWS Winter Hacks)
+Description: Fog Watch - winter fog risk alerts for commuters (AWS Winter Hacks)
 
 Parameters:
   AlertEmail:
@@ -40,7 +40,7 @@ Resources:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: fog-mode-alerts
-      DisplayName: Fog Mode alerts
+      DisplayName: Fog Watch alerts
 
   AlertSubscription:
     Type: AWS::SNS::Subscription
@@ -60,7 +60,7 @@ Resources:
       FunctionName: fog-mode-api
       Handler: api.handler
       CodeUri: src/
-      Description: Serves the Fog Mode page and watch-point API
+      Description: Serves the Fog Watch page and watch-point API
       Environment:
         Variables:
           TABLE_NAME: !Ref WatchTable
@@ -116,7 +116,7 @@ Resources:
           Type: ScheduleV2
           Properties:
             ScheduleExpression: rate(15 minutes)
-            Description: Fog Mode visibility check
+            Description: Fog Watch visibility check
 
   ApiLogGroup:
     Type: AWS::Logs::LogGroup
