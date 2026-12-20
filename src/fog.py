@@ -1,0 +1,158 @@
+"""Core fog-risk logic for Fog Mode.
+
+Pure functions only (no AWS calls) so they can be unit tested. Visibility
+data comes from the Open-Meteo forecast API, which is free and needs no key.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import urllib.parse
+import urllib.request
+import uuid
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any
+
+OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+HORIZON_HOURS = 6
+DEFAULT_THRESHOLD_M = 1000
+MIN_THRESHOLD_M = 100
+MAX_THRESHOLD_M = 20000
+MAX_LABEL_LENGTH = 60
+MAX_WATCHES = 20
+HTTP_TIMEOUT_SECONDS = 5
+
+
+class ValidationError(ValueError):
+    """Raised when user input is invalid. The message is safe to show to the user."""
+
+
+def parse_watch_input(body: Any) -> dict[str, Any]:
+    """Validate a watch-point payload and return normalised values."""
+    if not isinstance(body, dict):
+        raise ValidationError("Request body must be a JSON object.")
+
+    label = body.get("label")
+    if not isinstance(label, str) or not label.strip():
+        raise ValidationError("Label is required.")
+    label = label.strip()
+    if len(label) > MAX_LABEL_LENGTH:
+        raise ValidationError(f"Label must be at most {MAX_LABEL_LENGTH} characters.")
+
+    latitude = _parse_number(body.get("latitude"), "Latitude")
+    longitude = _parse_number(body.get("longitude"), "Longitude")
+    if not -90 <= latitude <= 90:
+        raise ValidationError("Latitude must be between -90 and 90.")
+    if not -180 <= longitude <= 180:
+        raise ValidationError("Longitude must be between -180 and 180.")
+
+    threshold = body.get("thresholdMeters", DEFAULT_THRESHOLD_M)
+    threshold = _parse_number(threshold, "Threshold")
+    if not MIN_THRESHOLD_M <= threshold <= MAX_THRESHOLD_M:
+        raise ValidationError(
+            f"Threshold must be between {MIN_THRESHOLD_M} and {MAX_THRESHOLD_M} metres."
+        )
+
+    return {
+        "label": label,
+        "latitude": latitude,
+        "longitude": longitude,
+        "thresholdMeters": threshold,
+    }
+
+
+def _parse_number(value: Any, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValidationError(f"{name} must be a number.")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(f"{name} must be a number.") from exc
+    if not math.isfinite(number):
+        raise ValidationError(f"{name} must be a finite number.")
+    return number
+
+
+def assess_visibility(
+    times: list[str],
+    visibility_m: list[float | None],
+    now_utc: datetime,
+    threshold_m: float,
+    horizon_hours: int = HORIZON_HOURS,
+) -> dict[str, Any]:
+    """Decide whether visibility dips below the threshold in the next few hours.
+
+    ``times`` are naive UTC hour strings from Open-Meteo (``YYYY-MM-DDTHH:MM``).
+    Only hours from the current hour up to ``now + horizon_hours`` are considered.
+    """
+    if now_utc.tzinfo is not None:
+        now_utc = now_utc.astimezone(timezone.utc).replace(tzinfo=None)
+    window_start = now_utc.replace(minute=0, second=0, microsecond=0)
+    window_end = now_utc + timedelta(hours=horizon_hours)
+
+    worst_value: float | None = None
+    worst_time: str | None = None
+    for raw_time, value in zip(times, visibility_m):
+        if value is None:
+            continue
+        hour = datetime.fromisoformat(raw_time)
+        if not window_start <= hour < window_end:
+            continue
+        if worst_value is None or value < worst_value:
+            worst_value = float(value)
+            worst_time = raw_time
+
+    at_risk = worst_value is not None and worst_value < threshold_m
+    return {
+        "atRisk": at_risk,
+        "worstVisibilityM": round(worst_value, 1) if worst_value is not None else None,
+        "worstAt": worst_time,
+    }
+
+
+def fetch_visibility(latitude: float, longitude: float) -> tuple[list[str], list[float | None]]:
+    """Fetch hourly visibility (metres, UTC) for the next day from Open-Meteo."""
+    query = urllib.parse.urlencode(
+        {
+            "latitude": latitude,
+            "longitude": longitude,
+            "hourly": "visibility",
+            "forecast_days": 1,
+            "timezone": "UTC",
+        }
+    )
+    request = urllib.request.Request(
+        f"{OPEN_METEO_URL}?{query}",
+        headers={"User-Agent": "fog-mode-hackathon/1.0"},
+    )
+    with urllib.request.urlopen(request, timeout=HTTP_TIMEOUT_SECONDS) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    hourly = payload["hourly"]
+    return list(hourly["time"]), list(hourly["visibility"])
+
+
+def new_watch_item(data: dict[str, Any], created_at: str) -> dict[str, Any]:
+    """Build a DynamoDB item for a validated watch point."""
+    return {
+        "routeId": str(uuid.uuid4()),
+        "label": data["label"],
+        "latitude": Decimal(str(data["latitude"])),
+        "longitude": Decimal(str(data["longitude"])),
+        "thresholdMeters": Decimal(str(data["thresholdMeters"])),
+        "atRisk": False,
+        "worstVisibilityM": None,
+        "createdAt": created_at,
+    }
+
+
+def to_json_safe(item: dict[str, Any]) -> dict[str, Any]:
+    """Convert DynamoDB Decimal values to plain numbers for JSON responses."""
+    result: dict[str, Any] = {}
+    for key, value in item.items():
+        if isinstance(value, Decimal):
+            result[key] = int(value) if value == value.to_integral_value() else float(value)
+        else:
+            result[key] = value
+    return result

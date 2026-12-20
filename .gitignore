@@ -1,0 +1,11 @@
+# Build output and local tooling
+.aws-sam/
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+
+# Secrets must never be committed
+*admin-key*
+samconfig.toml

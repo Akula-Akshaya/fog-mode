@@ -1,0 +1,140 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Fog Mode - winter fog risk alerts for commuters (AWS Winter Hacks)
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Description: Email address that receives fog alerts (you must confirm the SNS subscription email)
+    AllowedPattern: "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"
+  AdminKey:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Secret key required to add or delete watch points. Anyone can view the list.
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    MemorySize: 256
+    Timeout: 15
+    Environment:
+      Variables:
+        LOG_LEVEL: INFO
+
+Resources:
+  WatchTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: fog-mode-watches
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: routeId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: routeId
+          KeyType: HASH
+
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: fog-mode-alerts
+      DisplayName: Fog Mode alerts
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fog-mode-api
+      Handler: api.handler
+      CodeUri: src/
+      Description: Serves the Fog Mode page and watch-point API
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref WatchTable
+          ADMIN_KEY: !Ref AdminKey
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WatchTable
+      Events:
+        Root:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /
+        ListWatches:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: GET
+            Path: /api/watches
+        CreateWatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: POST
+            Path: /api/watches
+        DeleteWatch:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Method: DELETE
+            Path: /api/watches/{id}
+
+  CheckerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: fog-mode-checker
+      Handler: checker.handler
+      CodeUri: src/
+      Timeout: 60
+      Description: Checks visibility forecasts and sends fog alerts on state changes
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref WatchTable
+          TOPIC_ARN: !Ref AlertTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref WatchTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertTopic.TopicName
+      Events:
+        Every15Minutes:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(15 minutes)
+            Description: Fog Mode visibility check
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fog-mode-api
+      RetentionInDays: 7
+
+  CheckerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/fog-mode-checker
+      RetentionInDays: 7
+
+Outputs:
+  AppUrl:
+    Description: Open this in a browser
+    Value: !Sub "https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/"
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  TableName:
+    Value: !Ref WatchTable

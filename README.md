@@ -1,0 +1,113 @@
+# Fog Mode
+
+**Winter commute fog alerts, built on AWS.**
+Save the places you travel from. Fog Mode checks the visibility forecast every 15 minutes and emails you when fog is likely to drop it below your threshold, so you can leave early or check your connection before you set out.
+
+Built for the AWS Winter Hacks (WeMakeDevs x AWS Builder Center), theme: *Build for winter, run it on AWS.*
+
+## Features
+
+- **Watch points:** name a place, give its coordinates, and set an alert threshold (default 1000 m).
+- **Scheduled checks:** an EventBridge rule runs a Lambda every 15 minutes.
+- **Real data:** hourly visibility forecasts from [Open-Meteo](https://open-meteo.com/) (free, no key). Fog risk is flagged when visibility drops below your threshold in the next 6 hours.
+- **Alerts on change only:** one email when fog risk starts and one when it clears. No repeat spam.
+- **Single-page app:** served by the same API, with a responsive layout and a "use my location" button. (Not yet tested on physical phones.)
+- **Admin-protected writes:** anyone can view the list. Adding or removing a watch point requires the admin key.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser] -->|GET / and /api/watches| APIGW[API Gateway HTTP API]
+    U -->|POST / DELETE + X-Admin-Key| APIGW
+    APIGW --> APIL[Lambda: fog-mode-api]
+    APIL <--> DDB[(DynamoDB: fog-mode-watches)]
+    EB[EventBridge: every 15 min] --> CHK[Lambda: fog-mode-checker]
+    CHK <--> DDB
+    CHK -->|forecast| OM[Open-Meteo visibility API]
+    CHK -->|state change| SNS[SNS topic: fog-mode-alerts]
+    SNS -->|email| INBOX[Alert inbox]
+    CW[CloudWatch Logs, 7-day retention] -.- APIL
+    CW -.- CHK
+```
+
+### AWS services used
+
+| Service | Role in Fog Mode |
+|---|---|
+| **Amazon API Gateway (HTTP API)** | Public entry point for the page and the JSON API |
+| **AWS Lambda** (2 functions, Python 3.13) | `fog-mode-api` serves the page and CRUD; `fog-mode-checker` runs the fog check |
+| **Amazon DynamoDB** | `fog-mode-watches` table storing watch points and their last known risk state |
+| **Amazon EventBridge** | Scheduled rule that triggers the checker every 15 minutes |
+| **Amazon SNS** | `fog-mode-alerts` topic that emails alerts on state changes |
+| **Amazon CloudWatch Logs** | Function logs with 7-day retention |
+| **AWS SAM / CloudFormation** | Infrastructure as code (`template.yaml`) |
+
+## Repository layout
+
+```
+fog-mode/
+├── template.yaml          # SAM template: all AWS resources
+├── src/
+│   ├── fog.py             # Pure fog-risk and validation logic (no AWS calls)
+│   ├── api.py             # HTTP handler: page, list, create, delete, admin check
+│   ├── checker.py         # Scheduled handler: forecast check + SNS alerts
+│   └── static/index.html  # Single-page frontend
+└── tests/test_fog.py      # Unit tests (validation, fog logic, API auth)
+```
+
+## Security
+
+- **Writes need a key.** `POST` and `DELETE` return `401` unless the `X-Admin-Key` header matches the deployment's admin key. The comparison uses `hmac.compare_digest`. If the key is unset, writes are refused (fail closed).
+- **The key is never stored in the repo.** It is a CloudFormation `NoEcho` parameter and reaches the function as an environment variable.
+- **Input validation** on the server: label length, latitude and longitude ranges, finite numbers only, threshold bounds, and a 20-watch cap.
+- **No secrets in the frontend.** The admin key lives in the browser's `sessionStorage` for the current tab only.
+- **Least exposure:** the Lambda role is scoped to the one table and the one topic by SAM policy templates.
+- **Known limits:** this is a single-owner demo. Alerts go to one configured address, so other people can't receive alerts from it. There's no per-user accounts or sign-in. Adding Cognito is the next step for multi-user use.
+
+## Prerequisites
+
+- An AWS account with the services above enabled, and an AWS CLI profile signed in.
+- [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) and [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html).
+- Python 3.13 (for running the tests locally).
+
+## Run the tests
+
+```powershell
+python -m pip install boto3
+python -m unittest discover -s tests -v
+```
+
+The tests need no AWS access. They cover validation, the fog logic, the fetch parsing, and the API's authorization rules.
+
+## Deploy
+
+```powershell
+sam build --use-container false
+sam deploy --guided --region ap-south-1 --profile <your-profile>
+```
+
+When prompted:
+- **AlertEmail:** the inbox that should receive alerts. Confirm the AWS SNS subscription email before alerts can arrive.
+- **AdminKey:** a secret of at least 16 characters. Generate one, for example with `python -c "import secrets; print(secrets.token_urlsafe(24))"`, and keep it safe. Do not commit it.
+
+After deploying, the stack output `AppUrl` is the page's address.
+
+## Using the app
+
+1. Open the `AppUrl`.
+2. Enter the admin key in the **Admin key** field.
+3. Add a watch point (or use **Use my location**), and set the alert threshold.
+4. Wait for the next 15-minute check, or read the badge. Alerts arrive by email on state changes.
+
+## Future scope
+
+- Cognito sign-in and per-user watch points with per-user alert addresses (via SES or per-user SNS subscriptions).
+- Real train or bus status feeds, so alerts reflect actual delays and not only forecast visibility.
+- Route-level advice: "leave 25 minutes earlier" based on the connection time.
+
+## Credits and acknowledgements
+
+- Visibility data: [Open-Meteo](https://open-meteo.com/) (free, no key required).
+- Built with AWS SAM, Lambda, API Gateway, DynamoDB, EventBridge and SNS.
+- AI assistance: built with Claude (Anthropic) via Claude Code. See the AI disclosure in [SUBMISSION.md](SUBMISSION.md).
