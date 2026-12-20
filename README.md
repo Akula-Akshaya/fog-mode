@@ -58,6 +58,7 @@ fog-mode/
 ─── tests/test_fog.py      # 34 unit tests (validation, fog logic, forecast parsing, API auth)
 ─── tools/local_server.py  # Local runner: same handlers, in-memory table, live forecasts
 ─── demo-video/            # Demo video (FogWatch-demo.mp4), slide builder script, screenshots
+─── PRODUCT.md (assessment, positioning, roadmap), DEPLOYMENT.md (deploy, verify, recover)
 ─── WRITEUP.md, DEMO_SCRIPT.md, SUBMISSION.md, RESEARCH.md
 ```
 
