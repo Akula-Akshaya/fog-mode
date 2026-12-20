@@ -51,7 +51,7 @@ class AlertLifecycleTests(unittest.TestCase):
         run(table, sns, risky)
         run(table, sns, risky)
         self.assertEqual(len(sns.published), 1)
-        self.assertIn("fog risk forecast", sns.published[0]["Subject"])
+        self.assertIn("fog may affect travel", sns.published[0]["Subject"])
         self.assertNotIn("pendingAlert", table.items["w1"])
         self.assertTrue(table.items["w1"]["atRisk"])
 
@@ -118,7 +118,7 @@ class OutboxFailureTests(unittest.TestCase):
         sns.fail = False
         run(table, sns, forecast([9000.0] * 7))
         self.assertEqual(len(sns.published), 2, "risk alert first, then the clear alert")
-        self.assertIn("fog risk forecast", sns.published[0]["Subject"])
+        self.assertIn("fog may affect travel", sns.published[0]["Subject"])
         self.assertIn("cleared", sns.published[1]["Subject"])
 
     def test_dynamodb_failure_on_one_item_does_not_stop_others(self):
@@ -234,6 +234,54 @@ class FetchFailureTests(unittest.TestCase):
         self.assertFalse(table.items["w1"].get("atRisk", False), "a failed fetch must not change state")
         self.assertNotIn("lockOwner", table.items["w1"], "a failed fetch must release the lock")
         self.assertTrue(table.items["w2"]["atRisk"])
+
+
+class PlainLanguageAlertTests(unittest.TestCase):
+    def test_alert_names_window_severity_and_update_time(self):
+        table, sns = InMemoryTable(), RecordingSns()
+        watch(table)
+        # 03:00-04:00 UTC below the limit, with the lowest hour at 04:00 (under 400 m).
+        values = [9000.0, 700.0, 300.0, 9000.0, 9000.0, 9000.0, 9000.0]
+        run(table, sns, forecast(values))
+        body = sns.published[0]["Message"]
+        self.assertIn("between 03:00 and 04:00 UTC", body)
+        self.assertIn("Severity: dense fog", body)
+        self.assertIn("Forecast updated 2026-12-20 02:30 UTC", body)
+        self.assertIn("This is a forecast, not an observation", body)
+
+    def test_custom_limit_above_fog_level_is_not_described_as_fog(self):
+        table, sns = InMemoryTable(), RecordingSns()
+        watch(table, thresholdMeters=Decimal("20000"))
+        run(table, sns, forecast([4700.0] * 7))
+        self.assertEqual(len(sns.published), 1)
+        self.assertIn("visibility below your limit", sns.published[0]["Subject"])
+        self.assertIn("above the 1 km fog level, so fog is not expected", sns.published[0]["Message"])
+        self.assertNotIn("Fog may affect travel", sns.published[0]["Message"])
+
+    def test_escalation_from_reduced_to_dense_sends_no_second_alert(self):
+        table, sns = InMemoryTable(), RecordingSns()
+        watch(table)
+        run(table, sns, forecast([700.0] * 7))        # reduced visibility: one alert
+        run(table, sns, forecast([300.0] * 7))        # now dense, same event: no new alert
+        run(table, sns, forecast([350.0, 600.0, 800.0, 700.0, 650.0, 500.0, 900.0]))
+        self.assertEqual(len(sns.published), 1)
+        self.assertEqual(table.items["w1"]["severity"], "dense", "severity is updated, silently")
+
+    def test_stored_severity_and_24_hour_forecast(self):
+        table, sns = InMemoryTable(), RecordingSns()
+        watch(table)
+        hours = [datetime(2026, 12, 20, 2, tzinfo=timezone.utc) + timedelta(hours=h) for h in range(30)]
+        times = [h.strftime("%Y-%m-%dT%H:%M") for h in hours]
+        values = [300.0] * 30
+
+        def fetch(lat, lon):
+            return times, values
+
+        run(table, sns, fetch)
+        stored = table.items["w1"]
+        self.assertEqual(stored["severity"], "dense")
+        # The current hour through 24 hours ahead, inclusive: 25 hourly values.
+        self.assertEqual(len(stored["forecast"]), 25)
 
 
 if __name__ == "__main__":

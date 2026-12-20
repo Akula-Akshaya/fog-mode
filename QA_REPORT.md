@@ -1,193 +1,143 @@
-# Fog Watch: QA report
+# Fog Watch: QA report (consumer redesign round)
 
-Scope: the browser UI, the API behaviour the UI depends on, the forecast and checker states, responsive layout, accessibility basics, and regression tests. Run against the local app (`tools/local_server.py`) and a scenario server (`tools/qa_scenarios.py`) with real Open-Meteo forecasts.
+Scope: the location permission fix, plain-language weather, alerts, the consumer redesign, backend changes, and regression tests. Tested on the local server (`tools/local_server.py`) with real Open-Meteo and OpenStreetMap / Open-Meteo geocoding responses where the browser pane could reach them. Nothing was deployed to AWS, and no video was published.
 
-**Not tested here:** AWS. Nothing was deployed, no AWS settings were changed, and SNS email was not sent. AWS behaviour is covered only by the in-memory tests.
-
-Environment: Windows 11, Microsoft Edge (Chromium) through the built-in browser pane and headless Edge for screenshots, Python unittest, SAM CLI. The admin key used was the local development placeholder (`local-dev-admin-key-change-me`), never the real key.
-
-## 1. Results at a glance
+## 1. Summary
 
 | Area | Result |
 |---|---|
-| Automated tests (`python -m unittest discover -s tests`) | **69 run, 69 pass** (was 62 before this round; +5 duplicate/key tests, +2 image route tests) |
+| Unit and checker tests (`python -m unittest discover -s tests`) | **78 run, 78 pass** (was 69) |
 | `sam validate --template-file template.yaml --lint` | Pass |
 | `sam build --no-use-container` | Pass |
-| Browser UI interactions | Pass after fixes (see section 3 and the bug list) |
-| Responsive audit at 9 viewports | No horizontal overflow at any size. Touch-target and copy fixes applied (section 4) |
-| Keyboard focus and tab order | Pass (visible focus ring on inputs and buttons) |
-| Admin key exposure | Pass: not in served HTML, API responses, server logs, or console |
+| Location permission states (stubbed Geolocation API) | Pass: denied, unavailable, timeout (with retry), unsupported, insecure page |
+| Location success and name lookup (real OpenStreetMap response) | Pass |
+| Name lookup failure keeps coordinates | Pass |
+| Place search (real Open-Meteo geocoding) | Pass |
+| Save with and without owner key, advanced limit validation | Pass |
+| Plain-language status, summary, and details (real and constructed data) | Pass |
+| Risk states: dense, reduced, custom limit above 1 km | Pass after fixes (see section 3) |
+| Responsive, 375 px pane audit | No overflow; no target under 44 px (footer links fixed) |
 | Console errors on a clean load | None |
-| Failed network requests on a clean load | None (only from a server I stopped on purpose) |
+| Admin key in page, source, or API | Not found |
+| Coordinates in the public list | Not returned |
 
-## 2. Test inventory
+## 2. Location: the root cause of "permission refused"
 
-Automated (`tests/`): 69 tests, all pass.
-- Fog logic and API validation: 34 (`test_fog.py`)
-- Checker lifecycle, outbox, locks, failure paths: 16 (`test_checker.py`)
-- Product: forecast age, logs, stale flag, public redaction (3), duplicate and admin key (5), image route and path traversal (2), plus earlier tests (`test_product.py`)
+Original code (`src/static/index.html`, the `locate-btn` handler):
 
-Browser and live-data checks (run by hand through the browser pane and API calls):
+1. **Every failure was reported as a refusal.** The error callback always showed "Location permission was refused." Timeouts, unavailable positions, and insecure pages all got this text. That is the main bug. The browser's permission prompt can only be refused with error code 1.
+2. **The prompt never appeared on a plain-http address.** Chrome and Edge do not offer geolocation on a non-local `http://` origin. Opening the app at `http://192.168.1.18:8080` from a phone is such a page. The old code either showed "can't share its location" or, with the stub in a browser that still exposes the API, reached the error callback.
+3. **A 10-second timeout was short** for a first GPS fix, so slow devices reported a failure too quickly.
+4. **A thrown error could freeze the button.** Nothing cleared the busy state if `getCurrentPosition` threw. The fix for this round found it in testing.
+
+What changed:
+- Each error code has its own message. Only code 1 says access is blocked, and it explains how to allow it in the browser's site settings.
+- Code 3 (timeout) and code 2 (unavailable) offer "Try again".
+- `window.isSecureContext` is checked first. On an insecure page, the message explains why and points to search.
+- The Permissions API is used only for a development log. It is optional, and a missing or failing API never blocks the request.
+- The lookup for the area's name is separate. If it fails, the valid coordinates are kept and the place is saved as "Current location" with a rename option.
+- A thrown error releases the busy state.
+- Development logs (`localhost` only) show codes and states, never coordinates.
+
+What I could not test: the real prompt. The browser pane cannot click native permission dialogs, so the stubs drive the same code paths the browser would. Whether the real prompt appears depends on the browser's stored permission for the site, which I cannot see.
+
+## 3. Bugs found and fixed in this round
+
+1. **"Permission refused" for every error** (section 2).
+2. **Locate button could stay disabled** if the Geolocation call threw. Fixed.
+3. **A custom alert limit above 1 km was described as fog.** A place with a 20 km limit and a 4.7 km forecast showed "Reduced visibility possible", and its alert email said "Severity: reduced visibility". Fixed: the wording is "Below your alert limit", the email says the forecast is above the 1 km fog level, and the place does not count as fog in the summary or the "Fog possible" stat.
+4. **Dense-fog wording covered milder hours.** The sentence described the whole window, including hours at 800 m or 900 m. Fixed: the dense sentence uses only hours under 400 m, and falls back to the alert window when there are none.
+5. **Footer links were 41 px tall.** Fixed to 44 px.
+6. **Stats and summary disagreed.** The "Fog possible" count included custom-limit places. Fixed with the same rule.
+
+## 4. Browser checks (location)
+
+Each check was run in the browser pane. The scripts are in `tests/browser/location_checks.md`.
 
 | # | Check | Result |
 |---|---|---|
-| B1 | Submit with every field empty | Pass: "Give this place a name." plus latitude and longitude messages, each next to its field |
-| B2 | Name only, lat and lon missing | Pass: lat and lon messages; name kept |
-| B3 | Latitude 95, longitude 200, limit 50 | Pass: three field-level messages |
-| B4 | Limit empty | Pass: "Enter an alert limit in metres." (fixed, see bug 6) |
-| B5 | Limit 30000 | Pass: "Use a limit between 100 and 20,000 metres." |
-| B6 | Valid add with the local key | Pass: "Added. Its first forecast check runs within 15 minutes." |
-| B7 | Duplicate place (same coordinates) | Pass after fix: "This place is already on your list." (409) |
-| B8 | Add several places | Pass: three places listed in order |
-| B9 | Submit without an admin key (fresh page, key empty) | Pass after fix: key panel opens and the key field takes focus |
-| B10 | Wrong admin key | Pass: "The admin key is wrong. Check it and try again." (401) |
-| B11 | Correct local key | Pass: place added |
-| B12 | Remove, then Cancel in the confirm dialog | Pass: place stays. The pane answers confirm dialogs with Cancel, so this ran for real |
-| B13 | Remove, then OK | Pass, with a caveat: the pane can't click OK, so `window.confirm` was replaced with a stub that returns true. The stub recorded the expected question and the place was removed |
-| B14 | Reload list | Pass: list reloads from the API. Renamed from "Refresh" (bug 5) |
-| B15 | Failed reload (server stopped) | Pass: banner "Could not reach the server…" appears and the last good places stay visible |
-| B16 | "Try again" after the server returns | Pass: banner clears |
-| B17 | Fog risk state (Delhi, 6 km limit, real forecast 4.7 km) | Pass: "Fog risk" pill, red edge, red bars below the limit, limit line |
-| B18 | Clear state (Jaipur, real forecast 7.3 km) | Pass: "Clear" pill, green bars |
-| B19 | No-data state (upstream returns null values, real checker path) | Pass after fix: "No forecast data" and "No usable forecast for this place" (see bug 4) |
-| B20 | Stale forecast (checkedAt three hours old) | Pass after fix: "Out of date" pill and amber warning (bug 3) |
-| B21 | Empty state (no places) | Pass: photo panel, "No places yet", one call to action |
-| B22 | Loading state | Not captured. The skeleton is shown only before the first load, which is faster than a screenshot. Covered by code reading only |
-| B23 | Admin key kept out of HTML, API, logs, console | Pass (section 5) |
-| B24 | Image route serves only allow-listed files; traversal returns 404 | Pass (`../template.yaml`, `index.html`, encoded traversal) |
-| B25 | Public list hides coordinates and internal fields | Pass (API tests and live check) |
+| L1 | Permission denied (code 1) | Pass: "Location access is blocked for this site…" with instructions |
+| L2 | Position unavailable (code 2) | Pass: "Your device couldn't work out where it is…", with Try again |
+| L3 | Timeout (code 3) | Pass: "Finding your location took too long…", with Try again |
+| L4 | Geolocation not available | Pass: "This browser can't share location…" and the button is enabled again |
+| L5 | Position received, real name lookup | Pass: coordinates resolve to "Mumbai Zone 5, Mumbai"; the place is selectable and saveable |
+| L6 | Position received, name lookup blocked | Pass: "We found you, but couldn't look up the area's name…"; saved as "Current location" |
+| L7 | Search "Pune" (real geocoding) | Pass: six results with region and country; picking one fills the place and name |
+| L8 | Change place | Pass: returns to search |
+| L9 | Insecure page at `http://192.168.1.18:8080` | Pass: "Automatic location needs a secure page (https) or localhost…" |
+| L10 | Save with no owner key | Pass: "Add the owner admin key…"; Owner access opens and takes focus |
+| L11 | Save with the local key and a valid place | Pass: "Alerts are on for Pune, Maharashtra…"; the place appears in the list |
+| L12 | Advanced limit of 50 m | Pass: "Use a limit between 100 and 20,000 metres." beside the field, and Advanced settings opens |
 
-## 3. Bugs found, reproduced, fixed, and re-tested
+Not tested: a real phone on the LAN address. Chrome on Android does not offer location on plain http, so the phone will show message L9 until the page is served over https (see section 8).
 
-1. **Duplicate places were accepted.** Adding the same coordinates twice created two entries.
-   - Fix: `_create_watch` returns 409 "This place is already on your list." when coordinates match to 4 decimal places (about 11 m).
-   - Tests: `DuplicateAndKeyTests` (5). Re-tested in the browser (B7).
-2. **Missing admin key gave no pointer.** The message said "below the form" while the key panel was collapsed.
-   - Fix: the message is "Enter the owner admin key to add or remove places.", and the panel opens and focuses the key field.
-   - Re-tested: B9 (focus on `admin-key`, panel open).
-3. **A stale forecast showed a green "Clear" pill.** An old result looked current.
-   - Fix: stale places show a neutral "Out of date" pill and no risk or clear colouring. The amber warning stays.
-   - Re-tested: B20.
-4. **No-data cards showed time labels under an empty chart.** Times like "10:30 PM" appeared with no data.
-   - Fix: the time axis is hidden when there are no points.
-   - Re-tested: B19 (no axis, "No visibility data for this place yet").
-5. **"Refresh" was misleading.** It only re-read saved results. Forecasts are fetched every 15 minutes by the scheduled checker, and there is no public way to force a fetch. Calling it "Refresh" implied a live fetch.
-   - Fix: renamed to "Reload list" with a tooltip, and the subtitle says forecasts are checked every 15 minutes.
-   - Not added: a manual forecast fetch. A public endpoint that calls Open-Meteo on every click would be easy to abuse, and an admin-only trigger would need a new AWS permission. Left for a later decision.
-6. **Empty latitude or longitude said "must be between -180 and 180".** Empty fields were treated as invalid numbers.
-   - Fix: empty fields say what is missing ("Enter a latitude, or use your current location.").
-   - Re-tested: B1, B4.
-7. **The hero preview was blank when the first load failed.**
-   - Fix: "Forecasts unavailable" with a plain explanation. It shows no fake status.
-   - Re-tested: error-state screenshot (08).
-8. **Touch targets under 44 px.** The buttons were fixed to 44 px, the logo link, the "Owner admin key" summary, and the Open-Meteo footer link were 16 to 28 px tall. All fixed. Footer link now has 10 px vertical padding.
-9. **Stats strip did not line up with the content.** It used a `display: contents` workaround and spanned the full width.
-   - Fix: a real grid inside the same 1180 px wrapper as the page content.
-10. **Place facts were cramped on phones.** Three columns at 360 px wrapped badly.
-    - Fix: two columns on phones, with the forecast row full width.
-11. **Screen readers would be spammed every 60 seconds.** The list, stats and preview were `aria-live`, so every refresh was announced.
-    - Fix: removed from those three regions. Status messages (`role=status`) and the banner (`role=alert`) keep their live roles.
-12. **Placeholder text contrast was about 3.8:1.** Raised to about 5.5:1.
-13. **The error banner was too faint.** Its tint and border were stepped up for a clear error state.
+## 5. Plain-language checks
 
-Bugs confirmed as real and not fixed (see section 7): duplicate check race, no manual forecast fetch.
+| # | Check | Result |
+|---|---|---|
+| P1 | Clear for six hours, a reduced window later today or tomorrow | Pass: "Clear for the next six hours. Reduced visibility is possible between 5:30 AM and 8:30 AM tomorrow." |
+| P2 | Clear for 24 hours | Pass: "No fog expected in the next 24 hours. You probably won't need to change your plans." |
+| P3 | Dense fog, under 400 m | Pass: "Dense fog possible"; "Very poor visibility is forecast between 1:08 AM and 3:08 AM tomorrow…" |
+| P4 | Reduced visibility, 400 m to 1 km | Pass: "Reduced visibility possible"; "Visibility may be reduced…" |
+| P5 | Custom limit above 1 km (4.7 km against a 20 km limit) | Pass after fix 3 |
+| P6 | Stale forecast (checked 3 h ago) | Pass: "Forecast out of date"; "Don't rely on this until it updates." |
+| P7 | No usable forecast | Pass: "Forecast unavailable" |
+| P8 | Waiting for first forecast | Pass: "Waiting for first forecast" |
+| P9 | Summary when all places are clear | Pass: "Good evening! Fog is unlikely in Test place over the next 24 hours." |
+| P10 | Summary with no places | Pass: "Good evening. Let's find your place." |
+| P11 | Summary when the server cannot be reached | Pass: "Forecasts unavailable" |
+| P12 | Time zone | Pass: times are shown in the viewer's zone, and the zone name appears in Weather details and the summary. Times on UTC hours fall on :30 in India, which is correct |
 
-## 4. Responsive results
+Alert text checks (unit tests): the window is "between 03:00 and 04:00 UTC"; the severity line reads "dense fog, under 400 m"; "Forecast updated … UTC" is included; "This is a forecast, not an observation" is included; the custom-limit case says it is above the 1 km fog level.
 
-Audit method: in the browser pane at each size, check that the document is not wider than the viewport, that no text is clipped, and that interactive elements are at least 44 px tall. The pane reports a slightly smaller width when a vertical scrollbar is present (about 15 px at wider sizes). That is the scrollbar, not overflow.
+## 6. Alerts and duplicate prevention
 
-| Viewport | Horizontal overflow | Clipped text | Targets under 44 px (before fix) | After fix |
-|---|---|---|---|---|
-| 360 × 800 | None | None | Logo, admin summary, footer link | Fixed |
-| 375 × 812 | None | None | Same | Fixed |
-| 390 × 844 | None | None | Same | Fixed |
-| 430 × 932 | None | None | Same | Fixed |
-| 768 × 1024 | None | None | Same | Fixed |
-| 1024 × 768 | None | None | Same | Fixed |
-| 1280 × 800 | None | None | Same | Fixed |
-| 1440 × 900 | None | None | Same | Fixed |
-| 1920 × 1080 | None | None | Same | Fixed |
+- An alert is sent once when fog risk starts and once when it clears (`test_checker.py`, existing tests).
+- A change from reduced to dense inside the same event sends no second email. The stored severity updates silently (new test).
+- Alerts are sent as before (6-hour window, 1 km default, outbox and lock behaviour unchanged).
+- Alert subjects changed: "Fog Watch: fog may affect travel near …" and "Fog Watch: fog alert cleared near …".
 
-Visual review at each size was done with the pane and with headless Edge screenshots. Fixes from that review: the facts row on phones (bug 10), the gauge value no longer overlaps the arc (earlier round), and the stats alignment (bug 9).
+## 7. Data and privacy
 
-Limitation: headless Chromium has a minimum window width of about 500 px, so headless "mobile" screenshots are laid out at 500 px, not 390 px. They are labelled `mobile_500`. The 390 px behaviour rests on the pane audit above.
+- The forecast is stored for 24 hours (25 hourly values from the current hour, inclusive). The alert window is still 6 hours.
+- The public list returns `severity`, which is new. It does not return coordinates (checked: no `latitude` or `longitude` keys).
+- The admin key does not appear in the served page, in `src/`, or in any API response.
+- Coordinates are sent to Open-Meteo (forecast and search) and to OpenStreetMap Nominatim (name lookup). The footer and the location step say so.
 
-## 5. Accessibility and security checks
+## 8. Limitations and open items
 
-- **Keyboard:** tab order goes logo → nav → hero buttons → form → admin key → places. Focus ring visible on inputs and buttons (checked in the pane).
-- **Labels and errors:** every input has a visible label. Field errors use `aria-describedby` and `role=alert`. The key panel is a native `details` element.
-- **Semantics:** one `h1` (hero), `h2` for sections, `h3` for places. The gauge is `role=img` with an aria label stating the lowest visibility and the limit. The timeline is `role=img` with a title.
-- **Images:** hero and empty-state photos are decorative (`alt=""`). Photo credits are in `ASSETS.md`.
-- **Reduced motion:** a `prefers-reduced-motion` rule turns off animations and transitions. I could not force that preference in this environment, so this is verified by reading the CSS only.
-- **Contrast:** main text and muted text are above 4.5:1 on the surface colour by calculation. Placeholder raised to about 5.5:1 (bug 12).
-- **Admin key exposure:** checked with a search for the dev key in the served HTML (`/`), `GET /api/watches`, `POST /api/watches` response, the `401` response, the server stdout and stderr logs, the browser console, and `src/`. The key appears in none of them. It appears only in `tools/local_server.py` (the documented placeholder) and in tests.
-- **Stored key:** the admin key is kept in `sessionStorage` for the tab, as designed. Any script running on the same origin could read it. The page has no third-party scripts. Noted as a known trade-off.
-- **Console and network:** a clean load gives no console errors and no failed requests. The only errors came from a server I stopped on purpose.
-- **Performance:** hero image 149 KB (1400 × 900), empty-state image 165 KB (1600 × 1067), no web fonts, no JavaScript libraries. The empty-state image is lazy-loaded.
+- **Phone location needs https.** Plain `http://192.168.1.18:8080` cannot use location. Options: serve over https (for example through AWS, which needs your approval, or a trusted local certificate on the phone), or search for the place by name on the phone.
+- **Adding places still needs the owner key.** The backend is single-owner by design. Ordinary sign-up and per-user alert emails need a backend redesign and are not part of this round.
+- **Alert emails go to the owner's SNS subscription.** The app cannot subscribe a new person to alerts.
+- **Change location** means adding the new place and removing the old one, because the API has no edit endpoint.
+- **Humidity, dew point and cloud cover** are not requested, so the page does not describe them. See `docs/WEATHER_METRICS.md`.
+- **Model resolution** is not stated. The page says the forecast covers a wider area, not the street.
+- **Alert times are UTC** because the checker does not know the place's time zone. The dashboard uses the viewer's zone.
+- **Real permission prompt not tested** (section 2).
+- **Reduced-motion and loading skeleton** were not captured visually.
+- **Browser coverage:** Chromium only. No physical phone.
 
-## 6. Journey walk-through (first-time user)
+## 9. Screenshots
 
-1. **Open the page.** The hero says what the product does: checks the hourly forecast every 15 minutes, emails when fog risk starts or clears, and says it is a forecast, not a sensor reading. Clear.
-2. **Empty state.** A photo panel, "No places yet", and "Add your first place". Clear.
-3. **Add a place.** The form has per-field validation. A key is needed to save. The no-key message now opens the key panel (bug 2).
-4. **See the place.** The card shows "Not checked yet" until the first 15-minute check, then the gauge, the timeline, and the status.
-5. **Understand the forecast.** The gauge shows lowest visibility in the next six hours with a tick at the alert limit. The timeline colours each hour against the limit. Times show the device's time zone with the zone name. Reasonably clear. The gauge has no unit explanation beyond "lowest, next 6 h".
-6. **Trigger a refresh.** Renamed to "Reload list" (bug 5). Forecasts update only every 15 minutes.
-7. **Understand fog risk.** "Fog risk" pill, red edge, and red bars below the limit. The hero preview names the most urgent place. Clear.
-8. **Remove a place.** The confirm dialog names the place and what happens. Cancel keeps it. Accept removes it.
-9. **Reload the page.** The list reloads from the server. I reloaded several times during testing, but I did not run a separate check that starts from an empty list after a removal.
+Folder `qa/screenshots/` (desktop captures are 1440 px wide; mobile captures use the 500 px headless minimum).
 
-Confusing steps identified and fixed: bugs 2, 5, 6, and 7.
-
-## 7. Remaining limitations (not fixed)
-
-- **Duplicate check is not atomic.** It scans, then writes. Two simultaneous adds of the same place could both succeed. Acceptable for a personal tool; a conditional write on a coordinate key would fix it.
-- **No manual forecast fetch.** Intentional (bug 5).
-- **Watch-count cap is not atomic.** Known from earlier rounds.
-- **No retry or backoff on Open-Meteo.** Known from earlier rounds.
-- **Loading skeleton not captured** (B22).
-- **Confirm OK path tested with a stub** (B13). The pane cannot click native dialogs.
-- **Browser coverage:** Chromium (Edge) only. Firefox and Safari were not tested.
-- **Real devices:** no physical phone was tested. Touch behaviour is from the emulated pane.
-- **Reduced motion and animation smoothness:** not measured visually.
-- **Mobile screenshots:** taken at the 500 px headless minimum (section 4).
-- **Photographer names:** not recorded in `ASSETS.md` (licence checked on each page; names not confirmed).
-- **Stored admin key:** kept in `sessionStorage` (section 5).
-- **AWS:** not deployed. Nothing about AWS integration is verified. The SNS path is covered only by in-memory fakes.
-- **Demo video:** not re-recorded, and not published, as requested. It shows the pre-redesign interface.
-
-## 8. Screenshots
-
-Folder `qa/screenshots/`. Desktop captures are 1440 px wide. Mobile captures are 500 px (headless minimum).
-
-| File | What it shows |
+| File | Shows |
 |---|---|
-| `01_desktop_1440_top.png` | Hero with the most urgent place |
-| `02_desktop_1440_places_clear_and_no_data.png` | Full places page: clear, no-data and stale cards |
-| `03_desktop_1440_empty_state.png` | Empty state |
-| `04_desktop_1440_fog_risk.png` | Hero with fog risk, stats, add form, and the places list |
-| `05_mobile_500_top.png` | Mobile hero |
-| `06_mobile_500_places.png` | Mobile place cards (no-data, stale, clear) |
-| `07_mobile_500_empty_state.png` | Mobile empty state |
-| `08_desktop_1440_error_state.png` | Server unreachable: banner and "Forecasts unavailable" |
+| `01_desktop_1440_top.png` | Welcome, plain-language summary, stats |
+| `02_desktop_1440_places.png` | How it works, setup steps, three places with plain status |
+| `03_desktop_1440_welcome_empty.png` | No places yet: welcome and steps |
+| `04_desktop_1440_error_state.png` | Server unreachable: "Forecasts unavailable" and banner |
+| `05_mobile_500_top.png` | Mobile welcome and summary |
+| `06_mobile_500_places.png` | Mobile places and status |
+| `07_mobile_500_welcome_empty.png` | Mobile welcome with no places |
 
-## 9. Commands run
+Not captured: Weather details open, and the location message states. The pane screenshot showed Weather details working; the headless capture can't open a details element.
+
+## 10. Commands run
 
 ```powershell
-python -m unittest discover -s tests        # 69 tests, OK
+python -m unittest discover -s tests      # 78 tests, OK
 sam validate --template-file template.yaml --region ap-south-1 --lint   # valid
 sam build --template-file template.yaml --no-use-container               # Build Succeeded
-python tools/local_server.py --port 8080    # live Open-Meteo, in-memory table
-python tools/qa_scenarios.py --port 8081    # no-data and stale scenarios
-python tools/local_server.py --port 8082    # empty state
+python tools/local_server.py --host 0.0.0.0 --port 8080                  # phone-facing local server
 ```
-
-## 10. Files changed in this round
-
-- `src/api.py`: duplicate check (409); image route already present from the earlier round
-- `src/static/index.html`: copy, validation messages, stale badge, no-data axis, key-panel reveal, touch targets, live-region cleanup, preview error state, placeholder contrast, banner contrast, stats alignment, phone facts layout
-- `tests/test_product.py`: 5 duplicate and key tests, 2 image route tests (already present)
-- `tools/qa_scenarios.py`: new, scenario server for no-data and stale states
-- `qa/screenshots/`: 8 screenshots
-- `QA_REPORT.md`: this report
-- Docs: test count updated to 69 where it appeared

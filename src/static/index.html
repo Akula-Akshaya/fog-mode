@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Fog Watch checks the visibility forecast for the places you leave from and emails you when fog risk starts or clears.">
-  <title>Fog Watch · Visibility forecasts for places you leave from</title>
+  <meta name="description" content="Fog Watch tells you, in plain words, when fog could affect your morning travel, and emails you when that changes.">
+  <title>Fog Watch · Know when fog could affect your day</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1421'/%3E%3Cpath d='M6 12h20M9 16h14M6 20h20' stroke='%23a8dcea' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
   <style>
     /* ---------- Design tokens ---------- */
@@ -23,18 +23,17 @@
       --ice: #a8dcea;
       --ice-2: #d9f1f8;
       --clear: #8fd3c1;
-      --risk: #f28b82;
+      --dense: #f28b82;
+      --reduced: #e8c77a;
       --warn: #e8c77a;
-      --threshold: #e8c77a;
       --radius-lg: 22px;
       --radius: 16px;
       --radius-sm: 10px;
       --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 18px 40px -22px rgba(0,0,0,.7);
       --focus: 0 0 0 3px rgba(168, 220, 234, .45);
       --ease: cubic-bezier(.2, .7, .2, 1);
-      /* Type scale (1.25 ratio from 15px body) */
-      --fs-xs: 12px; --fs-sm: 13px; --fs-base: 15px; --fs-md: 17px;
-      --fs-lg: 21px; --fs-xl: 28px; --fs-2xl: clamp(38px, 6vw, 64px);
+      --fs-xs: 12px; --fs-sm: 14px; --fs-base: 16px; --fs-md: 18px;
+      --fs-lg: 22px; --fs-xl: 28px; --fs-2xl: clamp(36px, 5.6vw, 60px);
     }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
@@ -44,7 +43,6 @@
       color: var(--text);
       background:
         radial-gradient(1100px 620px at 88% -12%, rgba(168, 220, 234, .10), transparent 62%),
-        radial-gradient(900px 520px at -8% 30%, rgba(143, 211, 193, .05), transparent 60%),
         linear-gradient(180deg, var(--midnight-2), var(--midnight) 60%);
       background-attachment: fixed;
       -webkit-font-smoothing: antialiased;
@@ -52,10 +50,9 @@
     a { color: var(--ice); text-underline-offset: 3px; }
     :focus-visible { outline: none; box-shadow: var(--focus); border-radius: 8px; }
     img { max-width: 100%; display: block; }
-    h1, h2, h3 { font-weight: 650; letter-spacing: -.02em; margin: 0; line-height: 1.15; }
+    h1, h2, h3 { font-weight: 650; letter-spacing: -.02em; margin: 0; line-height: 1.2; }
     p { margin: 0; }
     [hidden] { display: none !important; }
-
     .wrap { width: min(1180px, 100% - 40px); margin: 0 auto; }
 
     /* ---------- Top bar ---------- */
@@ -64,16 +61,16 @@
     .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 4px 8px 0; color: var(--text); text-decoration: none; font-weight: 650; letter-spacing: -.01em; font-size: var(--fs-md); }
     .brand svg { width: 28px; height: 28px; }
     .nav { display: flex; align-items: center; gap: 6px; }
-    .nav a.link { color: var(--muted); text-decoration: none; font-size: var(--fs-sm); padding: 12px 14px; border-radius: 999px; transition: color .2s, background .2s; }
+    .nav a.link { color: var(--muted); text-decoration: none; font-size: var(--fs-sm); padding: 12px 14px; border-radius: 999px; }
     .nav a.link:hover { color: var(--text); background: rgba(255,255,255,.05); }
 
     /* ---------- Buttons ---------- */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      font: inherit; font-weight: 600; font-size: 14px; line-height: 1; min-height: 44px;
-      padding: 12px 18px; border-radius: 999px; border: 1px solid transparent;
-      text-decoration: none; cursor: pointer;
-      transition: background .25s var(--ease), border-color .25s var(--ease), transform .2s var(--ease), color .2s;
+      font: inherit; font-weight: 600; font-size: 15px; line-height: 1.2; min-height: 44px;
+      padding: 12px 20px; border-radius: 999px; border: 1px solid transparent;
+      text-decoration: none; cursor: pointer; text-align: center;
+      transition: background .25s var(--ease), border-color .25s var(--ease), transform .2s var(--ease);
     }
     .btn:active { transform: translateY(1px); }
     .btn:disabled { opacity: .5; cursor: default; transform: none; }
@@ -81,19 +78,19 @@
     .btn.primary:hover:not(:disabled) { background: #fff; }
     .btn.ghost { background: rgba(255,255,255,.04); color: var(--text); border-color: var(--line-strong); }
     .btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.09); }
-    .btn.danger { background: transparent; color: var(--risk); border-color: rgba(242,139,130,.35); }
+    .btn.danger { background: transparent; color: var(--dense); border-color: rgba(242,139,130,.35); }
     .btn.danger:hover:not(:disabled) { background: rgba(242,139,130,.1); }
     .btn.small { padding: 10px 14px; font-size: var(--fs-sm); }
+    .btn.block { width: 100%; }
 
     /* ---------- Hero ---------- */
-    .hero { position: relative; overflow: hidden; isolation: isolate; min-height: min(92vh, 820px); display: flex; align-items: center; }
+    .hero { position: relative; overflow: hidden; isolation: isolate; display: flex; align-items: center; }
     .hero-bg { position: absolute; inset: 0; z-index: -2; }
     .hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 60%; filter: saturate(.7) brightness(.62); transform: scale(1.04); animation: drift 26s ease-in-out infinite alternate; }
     .hero-bg::after { content: ""; position: absolute; inset: 0; background:
       linear-gradient(90deg, rgba(10,18,32,.96) 0%, rgba(10,18,32,.72) 42%, rgba(10,18,32,.30) 100%),
       linear-gradient(180deg, rgba(10,18,32,0) 55%, var(--midnight) 100%); }
     @keyframes drift { from { transform: scale(1.04) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.5%, -1%, 0); } }
-
     .fog { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; pointer-events: none; z-index: -1; }
     .fog svg { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; }
     .fog path { fill: rgba(206, 226, 240, .09); }
@@ -102,160 +99,184 @@
     .fog .f3 { animation: mist 80s linear infinite; opacity: .6; }
     @keyframes mist { from { transform: translate3d(0,0,0); } to { transform: translate3d(-50%,0,0); } }
 
-    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); gap: 48px; align-items: center; padding: 72px 0 120px; }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr); gap: 48px; align-items: center; padding: 72px 0 120px; }
     .eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: var(--fs-xs); letter-spacing: .14em; text-transform: uppercase; color: var(--ice); font-weight: 600; }
     .eyebrow::before { content: ""; width: 26px; height: 1px; background: var(--ice); }
-    .hero h1 { font-size: var(--fs-2xl); margin: 18px 0 20px; color: var(--warm); letter-spacing: -.035em; line-height: 1.04; }
+    .hero h1 { font-size: var(--fs-2xl); margin: 18px 0 20px; color: var(--warm); letter-spacing: -.035em; line-height: 1.06; }
     .hero h1 span { color: var(--ice-2); font-weight: 500; }
     .lead { color: var(--text-soft); font-size: var(--fs-md); max-width: 560px; }
     .cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 30px; }
     .fineprint { margin-top: 22px; color: var(--muted); font-size: var(--fs-sm); max-width: 520px; }
 
-    /* Live preview card (real data only) */
-    .preview { background: rgba(14, 26, 44, .78); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: rise .8s var(--ease) both .15s; }
-    .preview .kicker { font-size: var(--fs-xs); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
-    .preview h2 { font-size: var(--fs-lg); margin: 6px 0 14px; }
-    .preview-empty { color: var(--text-soft); font-size: var(--fs-sm); }
-    .preview-empty strong { display: block; color: var(--text); font-size: var(--fs-md); margin-bottom: 6px; }
-
-    /* ---------- Shared bits ---------- */
-    .gauge { width: 170px; flex: none; text-align: center; }
-    .gauge svg { width: 100%; height: auto; display: block; overflow: visible; }
-    .gauge .track { stroke: rgba(168,196,218,.14); }
-    .gauge .fill { transition: stroke-dasharray 1.1s var(--ease), stroke .4s; }
-    .gauge .tick { stroke: var(--threshold); stroke-width: 2; stroke-linecap: round; }
-    .gauge-value { margin-top: 6px; }
-    .gauge-value b { display: block; font-size: 24px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-    .gauge-value small { color: var(--muted); font-size: var(--fs-xs); }
-    .gauge.is-empty .fill { stroke-dasharray: 0 100 !important; }
-
-    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
-    .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); }
-    .pill.risk { color: var(--risk); background: rgba(242,139,130,.1); border-color: rgba(242,139,130,.3); }
-    .pill.clear { color: var(--clear); background: rgba(143,211,193,.08); border-color: rgba(143,211,193,.28); }
-    .pill.no_data { color: var(--warn); background: rgba(232,199,122,.08); border-color: rgba(232,199,122,.3); }
-    .pill.pending { color: var(--muted); background: rgba(148,168,187,.07); border-color: var(--line); }
-    .pill.pending::before, .pill.no_data::before { box-shadow: none; }
-    .pill.risk::before { animation: pulse 2.4s ease-in-out infinite; }
-    @keyframes pulse { 50% { box-shadow: 0 0 0 5px transparent; } 0%,100% { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 22%, transparent); } }
-
-    .stale { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text-soft); background: rgba(232,199,122,.08); border: 1px solid rgba(232,199,122,.3); }
-    .stale strong { color: var(--warn); font-weight: 600; }
-
-    .banner { display: none; align-items: center; gap: 12px; margin: 0 0 22px; padding: 14px 16px; border-radius: var(--radius-sm); background: rgba(242,139,130,.16); border: 1px solid rgba(242,139,130,.55); color: #ffe3df; font-size: var(--fs-sm); font-weight: 500; }
-    .banner.show { display: flex; animation: rise .4s var(--ease) both; }
-    .banner button { margin-left: auto; }
+    /* Summary card: generated from real forecast data */
+    .summary { background: rgba(14, 26, 44, .8); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); padding: 26px; box-shadow: var(--shadow); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: rise .8s var(--ease) both .15s; }
+    .summary .kicker { font-size: var(--fs-xs); color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
+    .summary h2 { font-size: var(--fs-lg); margin: 10px 0 12px; line-height: 1.3; }
+    .summary p.body { color: var(--text-soft); font-size: var(--fs-base); }
+    .summary .updated { margin-top: 16px; color: var(--muted); font-size: var(--fs-xs); }
+    .summary.is-risk { border-color: rgba(242,139,130,.45); }
+    .summary.is-risk h2 { color: #ffd9d4; }
 
     /* ---------- Stats strip ---------- */
     .stats { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: rgba(14,26,44,.5); }
     .stats-inner { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
-    .stat { padding: 22px 24px; }
+    .stat { padding: 20px 24px; }
     .stat + .stat { border-left: 1px solid var(--line); }
     .stat b { display: block; font-size: var(--fs-xl); font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-    .stat span { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .1em; }
-    .stat b.risk { color: var(--risk); }
+    .stat span { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; }
+    .stat b.alert { color: var(--dense); }
+
+    /* ---------- Banner ---------- */
+    .banner { display: none; align-items: center; gap: 12px; margin: 0 0 22px; padding: 14px 16px; border-radius: var(--radius-sm); background: rgba(242,139,130,.16); border: 1px solid rgba(242,139,130,.55); color: #ffe3df; font-size: var(--fs-sm); font-weight: 500; }
+    .banner.show { display: flex; animation: rise .4s var(--ease) both; }
+    .banner button { margin-left: auto; }
 
     /* ---------- Main layout ---------- */
     main { padding: 56px 0 24px; }
-    .layout { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 36px; align-items: start; }
+    .layout { display: grid; grid-template-columns: minmax(0, 390px) minmax(0, 1fr); gap: 36px; align-items: start; }
     .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
     .section-head h2 { font-size: var(--fs-xl); }
     .section-head p { color: var(--muted); font-size: var(--fs-sm); margin-top: 6px; }
 
+    /* ---------- Setup panel ---------- */
     .panel { position: sticky; top: 84px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px; box-shadow: var(--shadow); }
     .panel h2 { font-size: var(--fs-lg); }
-    .panel .lede { color: var(--muted); font-size: var(--fs-sm); margin: 6px 0 20px; }
+    .panel .lede { color: var(--muted); font-size: var(--fs-sm); margin: 6px 0 4px; }
+    .step { padding-top: 20px; margin-top: 20px; border-top: 1px solid var(--line); }
+    .step-label { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: var(--fs-base); }
+    .step-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ice-2); color: #082033; font-size: var(--fs-sm); font-weight: 700; flex: none; }
+    .step-help { color: var(--muted); font-size: var(--fs-sm); margin: 6px 0 14px; }
 
-    form { display: grid; gap: 16px; }
-    .field { display: grid; gap: 7px; }
+    label.field, .field { display: grid; gap: 7px; }
     .field > span { font-size: var(--fs-sm); color: var(--text-soft); font-weight: 500; }
-    .field small { color: var(--muted); font-size: var(--fs-xs); }
-    .field .err { color: var(--risk); font-size: var(--fs-xs); min-height: 0; }
+    .field small, .hint { color: var(--muted); font-size: var(--fs-xs); }
+    .err { color: var(--dense); font-size: var(--fs-xs); min-height: 0; }
     input {
-      width: 100%; min-width: 0; font: inherit; font-size: 15px; color: var(--text);
+      width: 100%; min-width: 0; font: inherit; font-size: 16px; color: var(--text);
       background: var(--midnight); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-      padding: 12px 14px; transition: border-color .2s, box-shadow .2s, background .2s;
+      padding: 12px 14px; transition: border-color .2s, box-shadow .2s;
     }
     input::placeholder { color: #7a8ea3; }
     input:hover { border-color: rgba(168,196,218,.4); }
     input:focus { border-color: var(--ice); outline: none; box-shadow: var(--focus); }
-    input[aria-invalid="true"] { border-color: var(--risk); }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .form-actions { display: grid; gap: 10px; }
-    .form-actions .btn { width: 100%; }
-    .msg { min-height: 22px; font-size: var(--fs-sm); color: var(--muted); display: flex; gap: 8px; align-items: flex-start; }
-    .msg.ok { color: var(--clear); }
-    .msg.err { color: var(--risk); }
-    .msg:empty { display: none; }
+    input[aria-invalid="true"] { border-color: var(--dense); }
 
-    details.owner { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px; }
-    details.owner summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; }
-    details.owner summary::-webkit-details-marker { display: none; }
-    details.owner summary::before { content: "›"; display: inline-block; transition: transform .2s var(--ease); font-size: 18px; line-height: 1; }
-    details.owner[open] summary::before { transform: rotate(90deg); }
-    details.owner .field { margin-top: 12px; }
-    details.owner p { color: var(--muted); font-size: var(--fs-xs); margin-top: 8px; }
+    .locate-msg { min-height: 0; margin-top: 12px; font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.5; }
+    .locate-msg:empty { display: none; }
+    .locate-msg.warn { color: #ffe3a3; }
+    .locate-msg.bad { color: #ffd9d4; }
+    .locate-msg .retry { margin-top: 10px; }
+
+    .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--fs-xs); margin: 16px 0; text-transform: uppercase; letter-spacing: .1em; }
+    .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+    .results { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+    .results:empty { display: none; }
+    .results button {
+      width: 100%; text-align: left; font: inherit; font-size: var(--fs-sm); color: var(--text);
+      background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: var(--radius-sm);
+      padding: 12px 14px; min-height: 44px; cursor: pointer;
+    }
+    .results button:hover { background: rgba(255,255,255,.08); border-color: var(--line-strong); }
+    .search-msg { font-size: var(--fs-xs); color: var(--muted); min-height: 0; margin-top: 8px; }
+    .search-msg:empty { display: none; }
+
+    .chosen { display: grid; gap: 4px; padding: 14px; border-radius: var(--radius-sm); background: rgba(143,211,193,.07); border: 1px solid rgba(143,211,193,.3); }
+    .chosen small { color: var(--clear); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+    .chosen strong { font-size: var(--fs-md); }
+    .chosen .btn { justify-self: start; margin-top: 6px; }
+    .chosen-empty { color: var(--muted); font-size: var(--fs-sm); padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); }
+
+    .alert-choice { display: grid; gap: 8px; padding: 14px; border-radius: var(--radius-sm); background: rgba(255,255,255,.03); border: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text-soft); }
+    .alert-choice strong { color: var(--text); }
+    .alert-choice ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+
+    form { display: grid; gap: 14px; margin-top: 14px; }
+    .msg { min-height: 0; font-size: var(--fs-sm); color: var(--muted); }
+    .msg:empty { display: none; }
+    .msg.ok { color: var(--clear); }
+    .msg.err { color: #ffd9d4; }
+
+    details.more { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+    details.more summary { cursor: pointer; color: var(--text-soft); font-size: var(--fs-sm); list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; }
+    details.more summary::-webkit-details-marker { display: none; }
+    details.more summary::before { content: "›"; display: inline-block; transition: transform .2s var(--ease); font-size: 18px; line-height: 1; }
+    details.more[open] summary::before { transform: rotate(90deg); }
+    details.more .inner { display: grid; gap: 12px; margin-top: 12px; }
+    details.more p { color: var(--muted); font-size: var(--fs-xs); }
 
     /* ---------- Place cards ---------- */
     .places { display: grid; gap: 18px; }
     .place {
       position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg);
-      padding: 22px; box-shadow: var(--shadow); overflow: hidden;
-      transition: transform .35s var(--ease), border-color .35s, box-shadow .35s;
+      padding: 22px 22px 20px 25px; box-shadow: var(--shadow); overflow: hidden;
       animation: rise .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 70ms);
     }
-    .place::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--line-strong); transition: background .3s; }
-    .place.is-risk::before { background: var(--risk); }
-    .place.is-clear::before { background: var(--clear); }
-    .place:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 26px 50px -26px rgba(0,0,0,.8); }
-    .place-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .place::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--line-strong); }
+    .place.tone-dense::before { background: var(--dense); }
+    .place.tone-reduced::before { background: var(--reduced); }
+    .place.tone-clear::before { background: var(--clear); }
+    .place.tone-warn::before { background: var(--warn); }
+    .place-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
     .place-head h3 { font-size: var(--fs-lg); word-break: break-word; }
-    .checked { color: var(--muted); font-size: var(--fs-xs); margin-top: 4px; }
-    .place-body { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 16px; }
-    .facts { display: grid; gap: 12px; margin: 0; }
+    .meta { color: var(--muted); font-size: var(--fs-xs); margin-top: 4px; }
+    .verdict { margin-top: 14px; font-size: var(--fs-md); color: var(--text); line-height: 1.5; }
+    .monitor { margin-top: 12px; color: var(--muted); font-size: var(--fs-sm); display: flex; gap: 8px; align-items: flex-start; }
+    .monitor svg { width: 16px; height: 16px; flex: none; margin-top: 3px; }
+    .place-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+
+    .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; border: 1px solid transparent; }
+    .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .pill.dense { color: var(--dense); background: rgba(242,139,130,.1); border-color: rgba(242,139,130,.32); }
+    .pill.reduced { color: var(--reduced); background: rgba(232,199,122,.08); border-color: rgba(232,199,122,.32); }
+    .pill.clear { color: var(--clear); background: rgba(143,211,193,.08); border-color: rgba(143,211,193,.28); }
+    .pill.warn { color: var(--warn); background: rgba(232,199,122,.06); border-color: rgba(232,199,122,.3); }
+    .pill.muted { color: var(--muted); background: rgba(148,168,187,.07); border-color: var(--line); }
+
+    details.weather { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+    details.weather summary { cursor: pointer; color: var(--ice); font-size: var(--fs-sm); font-weight: 500; list-style: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+    details.weather summary::-webkit-details-marker { display: none; }
+    details.weather summary::before { content: "›"; display: inline-block; transition: transform .2s var(--ease); font-size: 18px; line-height: 1; }
+    details.weather[open] summary::before { transform: rotate(90deg); }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; margin: 12px 0 16px; }
     .facts div { display: grid; gap: 2px; }
-    .facts dt { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .09em; }
-    .facts dd { margin: 0; color: var(--text); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
-    .range { margin-top: 14px; }
-    .range-track { position: relative; height: 8px; border-radius: 999px; background: rgba(168,196,218,.1); }
-    .range-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; transition: width 1s var(--ease); }
-    .range-tick { position: absolute; top: -5px; bottom: -5px; width: 2px; border-radius: 2px; background: var(--threshold); }
-    .range-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-xs); margin-top: 8px; }
-
-    .timeline { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-    .timeline-head { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-xs); letter-spacing: .04em; margin-bottom: 8px; }
-    .timeline svg { width: 100%; height: 120px; display: block; overflow: visible; }
-    .timeline .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .9s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
-    .timeline .bar.is-risk { fill: var(--risk); }
-    .timeline .bar.is-ok { fill: var(--clear); opacity: .75; }
-    .timeline .threshold { stroke: var(--threshold); stroke-dasharray: 5 5; stroke-width: 1.2; }
-    .timeline .axis { color: var(--muted); font-size: 11px; }
-    .timeline-foot { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: var(--fs-xs); margin-top: 8px; flex-wrap: wrap; }
-    @keyframes grow { from { transform: scaleY(0); opacity: 0; } to { transform: scaleY(1); opacity: 1; } }
-    .legend { display: flex; gap: 16px; font-size: var(--fs-xs); color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+    .facts dt { color: var(--muted); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .08em; }
+    .facts dd { margin: 0; font-size: var(--fs-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+    .facts .wide { grid-column: 1 / -1; }
+    .strip { display: grid; grid-template-columns: repeat(var(--n, 24), minmax(0, 1fr)); gap: 3px; height: 34px; }
+    .strip span { border-radius: 4px; background: rgba(168,196,218,.12); }
+    .strip span.dense { background: var(--dense); }
+    .strip span.reduced { background: var(--reduced); }
+    .strip span.clear { background: var(--clear); opacity: .7; }
+    .strip-labels { display: flex; justify-content: space-between; color: var(--muted); font-size: var(--fs-xs); margin-top: 6px; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: var(--fs-xs); margin-top: 10px; }
     .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-    .legend i.dash { height: 0; width: 16px; border-top: 2px dashed var(--threshold); border-radius: 0; vertical-align: 3px; }
+    .weather-note { color: var(--muted); font-size: var(--fs-xs); margin-top: 12px; }
 
-    .place-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
-    .alert-state { color: var(--muted); font-size: var(--fs-xs); display: inline-flex; align-items: center; gap: 8px; }
-    .alert-state svg { width: 14px; height: 14px; flex: none; }
-
-    /* Skeleton */
-    .skeleton { height: 240px; border-radius: var(--radius-lg); border: 1px solid var(--line); background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%) 0 0 / 220% 100%; animation: shimmer 1.8s ease-in-out infinite; }
+    .skeleton { height: 200px; border-radius: var(--radius-lg); border: 1px solid var(--line); background: linear-gradient(100deg, var(--surface) 30%, var(--surface-2) 50%, var(--surface) 70%) 0 0 / 220% 100%; animation: shimmer 1.8s ease-in-out infinite; }
     @keyframes shimmer { to { background-position: -220% 0; } }
 
-    /* Empty state */
-    .empty { position: relative; overflow: hidden; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); padding: 0; background: var(--surface); }
-    .empty-art { position: relative; height: 200px; overflow: hidden; }
-    .empty-art img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.6) brightness(.55); }
-    .empty-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, var(--surface) 100%); }
-    .empty-body { padding: 4px 26px 28px; text-align: center; margin-top: -40px; position: relative; z-index: 1; }
-    .empty-body h3 { font-size: var(--fs-lg); }
-    .empty-body p { color: var(--muted); font-size: var(--fs-sm); margin: 8px auto 18px; max-width: 420px; }
+    /* ---------- Welcome / empty state ---------- */
+    .welcome { position: relative; overflow: hidden; border: 1px dashed var(--line-strong); border-radius: var(--radius-lg); background: var(--surface); }
+    .welcome-art { position: relative; height: 160px; overflow: hidden; }
+    .welcome-art img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.6) brightness(.55); }
+    .welcome-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, var(--surface) 100%); }
+    .welcome-body { padding: 4px 26px 28px; margin-top: -30px; position: relative; z-index: 1; }
+    .welcome-body h3 { font-size: var(--fs-lg); }
+    .welcome-body > p { color: var(--muted); font-size: var(--fs-sm); margin: 8px 0 18px; max-width: 460px; }
+    .welcome ol { margin: 0 0 18px; padding-left: 20px; color: var(--text-soft); display: grid; gap: 8px; font-size: var(--fs-sm); }
+
+    /* How it works (landing) */
+    .how { padding: 56px 0 8px; }
+    .how-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; margin-top: 22px; }
+    .how-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .how-card b { display: block; color: var(--ice-2); font-size: var(--fs-md); margin-bottom: 6px; }
+    .how-card p { color: var(--muted); font-size: var(--fs-sm); }
+    .how h2 { font-size: var(--fs-xl); }
 
     footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 28px 0 44px; color: var(--muted); font-size: var(--fs-xs); line-height: 1.75; }
     footer .wrap { display: grid; gap: 8px; }
-    footer a { color: var(--text-soft); display: inline-block; padding: 10px 0; }
+    footer a { color: var(--text-soft); display: inline-flex; align-items: center; min-height: 44px; }
 
     /* ---------- Motion ---------- */
     @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -270,25 +291,20 @@
       .layout { grid-template-columns: 1fr; gap: 28px; }
       .layout > #places { order: -1; }
       .panel { position: static; }
+      .how-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 640px) {
       .wrap { width: min(100% - 28px, 1180px); }
       .nav a.link { display: none; }
       .hero { min-height: auto; }
       .hero-grid { padding: 36px 0 96px; }
-      .hero h1 { font-size: 40px; }
+      .hero h1 { font-size: 36px; }
       .cta .btn { flex: 1 1 auto; }
-      .stat { padding: 16px 14px; }
+      .stat { padding: 14px 12px; }
       .stat b { font-size: 20px; }
-      .stat span { font-size: 10px; letter-spacing: .06em; }
-      .place { padding: 18px; }
-      .place-body { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-      .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; text-align: left; }
-      .facts div:last-child { grid-column: 1 / -1; }
-      .facts div { gap: 0; }
-      .facts dd { font-size: 14px; }
-      .gauge { width: 170px; }
-      .row2 { grid-template-columns: 1fr; }
+      .stat span { font-size: 10px; letter-spacing: .04em; }
+      .place { padding: 18px 18px 18px 21px; }
+      .facts { grid-template-columns: 1fr 1fr; }
       .fog { height: 36%; }
     }
   </style>
@@ -301,8 +317,9 @@
         Fog Watch
       </a>
       <nav class="nav" aria-label="Primary">
+        <a class="link" href="#how">How it works</a>
         <a class="link" href="#places">Your places</a>
-        <a class="btn primary small" href="#add">Add a place</a>
+        <a class="btn primary small" href="#setup">Set up</a>
       </nav>
     </div>
   </header>
@@ -325,24 +342,38 @@
 
     <div class="wrap hero-grid">
       <div>
-        <p class="eyebrow">Winter visibility alerts</p>
-        <h1>Know the visibility <span>before you leave.</span></h1>
-        <p class="lead">Fog Watch checks the hourly visibility forecast for the places you leave from every 15 minutes. You get one email when fog risk starts, and another when it clears.</p>
+        <p class="eyebrow">Fog and visibility, in plain words</p>
+        <h1>Know when fog could affect <span>your day.</span></h1>
+        <p class="lead">Tell Fog Watch where you leave from. It checks the forecast every 15 minutes and tells you, in everyday language, when fog may affect your travel. You get an email when that changes.</p>
         <div class="cta">
-          <a class="btn primary" href="#add">Add a place</a>
-          <a class="btn ghost" href="#places">See your places</a>
+          <button type="button" class="btn primary" id="hero-locate">Use my current location</button>
+          <a class="btn ghost" href="#setup">Search for a place</a>
         </div>
-        <p class="fineprint">These are forecasts, not sensor readings. Fog Watch does not track trains, buses or traffic.</p>
+        <p class="fineprint">These are forecasts, not live readings. Fog Watch can't see your street, your road or your traffic.</p>
       </div>
-      <aside class="preview" id="preview" aria-label="Most urgent place right now"></aside>
+      <aside class="summary" id="summary" aria-labelledby="summary-title">
+        <p class="kicker">Right now</p>
+        <h2 id="summary-title">Loading your places…</h2>
+        <p class="body" id="summary-body"></p>
+        <p class="updated" id="summary-updated"></p>
+      </aside>
     </div>
   </section>
 
-  <section class="stats" aria-label="Summary">
+  <section class="stats" aria-label="At a glance">
     <div class="wrap stats-inner">
       <div class="stat"><b id="stat-total">–</b><span>Places watched</span></div>
-      <div class="stat"><b id="stat-risk">–</b><span>In fog risk now</span></div>
-      <div class="stat"><b id="stat-checked">–</b><span>Last forecast check</span></div>
+      <div class="stat"><b id="stat-risk">–</b><span>Fog possible</span></div>
+      <div class="stat"><b id="stat-checked">–</b><span>Forecast updated</span></div>
+    </div>
+  </section>
+
+  <section class="how wrap" id="how" aria-labelledby="how-title">
+    <h2 id="how-title">How Fog Watch works</h2>
+    <div class="how-grid">
+      <div class="how-card"><b>1. Pick your place</b><p>Use your location or search for a city or area. Fog Watch looks up the forecast for that spot.</p></div>
+      <div class="how-card"><b>2. Turn on alerts</b><p>No numbers to pick. Fog Watch uses sensible defaults and checks the forecast every 15 minutes.</p></div>
+      <div class="how-card"><b>3. Get one email per change</b><p>You hear from us when fog may affect travel starts, and again when it clears. Not every 15 minutes.</p></div>
     </div>
   </section>
 
@@ -353,55 +384,80 @@
     </div>
 
     <div class="layout">
-      <section class="panel" id="add" aria-labelledby="add-title">
-        <h2 id="add-title">Add a place</h2>
-        <p class="lede">Name the place you leave from and set the visibility you can accept. Anyone can view places; changing them needs the owner's key.</p>
-        <form id="watch-form" novalidate>
-          <label class="field">
-            <span>Name</span>
-            <input id="label" name="label" maxlength="60" placeholder="e.g. Home, Koramangala" autocomplete="off" aria-describedby="label-err">
-            <div class="err" id="label-err" role="alert"></div>
-          </label>
-          <div class="row2">
-            <label class="field">
-              <span>Latitude</span>
-              <input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="28.61" aria-describedby="lat-err">
-              <div class="err" id="lat-err" role="alert"></div>
-            </label>
-            <label class="field">
-              <span>Longitude</span>
-              <input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="77.23" aria-describedby="lon-err">
-              <div class="err" id="lon-err" role="alert"></div>
-            </label>
-          </div>
-          <label class="field">
-            <span>Alert when visibility drops below</span>
-            <input id="threshold" name="thresholdMeters" type="number" step="100" min="100" max="20000" value="1000" inputmode="numeric" aria-describedby="threshold-help threshold-err">
-            <small id="threshold-help">Metres, from 100 to 20,000. 1,000 m is about one kilometre.</small>
-            <div class="err" id="threshold-err" role="alert"></div>
-          </label>
-          <div class="form-actions">
-            <button type="submit" class="btn primary" id="save-btn">Add place</button>
-            <button type="button" class="btn ghost" id="locate-btn">Use my current location</button>
-          </div>
-          <div class="msg" id="form-msg" role="status"></div>
-        </form>
+      <section class="panel" id="setup" aria-labelledby="setup-title">
+        <h2 id="setup-title">Set up Fog Watch</h2>
+        <p class="lede">Takes under 30 seconds.</p>
 
-        <details class="owner">
-          <summary>Owner admin key</summary>
-          <label class="field">
-            <span>Admin key</span>
-            <input id="admin-key" type="password" autocomplete="off" placeholder="Needed to add or remove places">
-            <small>Kept for this browser tab only.</small>
+        <div class="step">
+          <p class="step-label"><span class="step-num" aria-hidden="true">1</span> Where do you leave from?</p>
+          <p class="step-help">Your location is only used to find your area's forecast and name it. It isn't stored as coordinates on screen.</p>
+          <button type="button" class="btn primary block" id="locate-btn">Use my current location</button>
+          <p class="locate-msg" id="locate-msg" role="status"></p>
+
+          <div class="or">or</div>
+
+          <label class="field" for="place-search">
+            <span>Search for a city or area</span>
+            <input id="place-search" type="search" autocomplete="off" placeholder="e.g. Koramangala, Bengaluru" aria-describedby="search-msg">
           </label>
-        </details>
+          <p class="search-msg" id="search-msg" role="status"></p>
+          <ul class="results" id="search-results" aria-label="Search results"></ul>
+
+          <div id="chosen-box" style="margin-top:14px"></div>
+        </div>
+
+        <div class="step">
+          <p class="step-label"><span class="step-num" aria-hidden="true">2</span> Turn on alerts</p>
+          <div class="alert-choice" style="margin-top:12px">
+            <strong>Alert me when fog may affect travel.</strong>
+            <ul>
+              <li>We check the forecast every 15 minutes.</li>
+              <li>You get an email when fog may affect travel starts, and when it clears.</li>
+              <li>A stronger warning is shown when visibility may be very poor.</li>
+            </ul>
+          </div>
+
+          <form id="watch-form" novalidate>
+            <div class="field">
+              <label for="label"><span>Name for this place</span></label>
+              <input id="label" name="label" maxlength="60" placeholder="e.g. Home, Koramangala" autocomplete="off" aria-describedby="label-err">
+              <div class="err" id="label-err" role="alert"></div>
+            </div>
+            <button type="submit" class="btn primary block" id="save-btn" disabled>Turn on alerts for this place</button>
+            <p class="msg" id="form-msg" role="status"></p>
+
+            <details class="more">
+              <summary>Advanced settings</summary>
+              <div class="inner">
+                <div class="field">
+                  <label for="threshold"><span>Alert limit (metres)</span></label>
+                  <input id="threshold" name="thresholdMeters" type="number" step="100" min="100" max="20000" value="1000" inputmode="numeric" aria-describedby="threshold-help threshold-err">
+                  <small id="threshold-help">Default is 1,000 m (about one kilometre). Only change this if you know you need a different alert point.</small>
+                  <div class="err" id="threshold-err" role="alert"></div>
+                </div>
+                <p>Forecast coordinates are kept for the owner's records and are never shown on the public list.</p>
+              </div>
+            </details>
+
+            <details class="more" id="owner-box">
+              <summary>Owner access</summary>
+              <div class="inner">
+                <div class="field">
+                  <label for="admin-key"><span>Owner admin key</span></label>
+                  <input id="admin-key" type="password" autocomplete="off" placeholder="Needed to turn on or remove alerts">
+                  <small>Kept for this browser tab only. Fog Watch is a single-owner tool, so public sign-up isn't available yet.</small>
+                </div>
+              </div>
+            </details>
+          </form>
+        </div>
       </section>
 
       <section id="places" aria-labelledby="list-title">
         <div class="section-head">
           <div>
             <h2 id="list-title">Your places</h2>
-            <p id="list-sub">Forecast visibility for the next six hours, in your time zone.</p>
+            <p id="list-sub">Fog outlook for the next 24 hours, updated every 15 minutes.</p>
           </div>
           <button type="button" class="btn ghost small" id="refresh-btn" title="Forecasts are checked every 15 minutes. This reloads the saved results.">Reload list</button>
         </div>
@@ -412,18 +468,30 @@
 
   <footer>
     <div class="wrap">
-      <span>Forecast data from <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (hourly visibility, no key). Forecasts can be wrong, so leave early when in doubt.</span>
-      <span>Alerts are emailed through Amazon SNS only when fog risk starts or clears. Photos: Unsplash, under the Unsplash License.</span>
+      <span>Forecasts from <a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> (free, no key). Place search uses Open-Meteo's geocoding. Place names use <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> data via Nominatim. Your coordinates are sent to these services only to find forecasts and names.</span>
+      <span>Forecasts can be wrong and describe a wide area, not your street. Alerts are emailed through Amazon SNS. Photos: Unsplash, under the Unsplash License.</span>
     </div>
   </footer>
 
   <script>
+    /* ------------------------------------------------------------------
+       Constants. Thresholds are documented in docs/WEATHER_METRICS.md.
+       ------------------------------------------------------------------ */
     const KEY_STORE = "fogWatchAdminKey";
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const MAX_VISIBILITY = 24000;
+    const DENSE_M = 400;      // NWS "dense fog" is 1/4 mile or less
+    const REDUCED_M = 1000;   // fog, by the usual 1 km definition
+    const HOUR_MS = 3600000;
+    const ALERT_WINDOW_H = 6; // the checker looks six hours ahead for alerts
     const REFRESH_MS = 60000;
+    const DEV = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
     const $ = (id) => document.getElementById(id);
 
+    // Development-only diagnostics. Codes and states only, never coordinates.
+    function devLog(...args) { if (DEV && window.console) console.debug("[fog-watch]", ...args); }
+
+    /* ------------------------------------------------------------------
+       Admin key (owner access). Writes need it; reads do not.
+       ------------------------------------------------------------------ */
     const keyInput = $("admin-key");
     if (sessionStorage.getItem(KEY_STORE)) keyInput.value = sessionStorage.getItem(KEY_STORE);
     keyInput.addEventListener("change", () => sessionStorage.setItem(KEY_STORE, keyInput.value.trim()));
@@ -434,7 +502,7 @@
       if (method !== "GET") {
         const key = keyInput.value.trim();
         if (!key) {
-          const err = new Error("Enter the owner admin key to add or remove places.");
+          const err = new Error("Add the owner admin key in Owner access to turn on or remove alerts.");
           err.needsKey = true;
           throw err;
         }
@@ -444,344 +512,330 @@
       try {
         res = await fetch(path, { ...options, headers });
       } catch {
-        throw new Error("Could not reach the server. Check your connection and try again.");
+        throw new Error("Could not reach Fog Watch. Check your connection and try again.");
       }
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) throw new Error("The admin key is wrong. Check it and try again.");
-      if (!res.ok) throw new Error(data.error || `Request failed (${res.status}).`);
+      if (!res.ok) throw new Error(data.error || `Something went wrong (${res.status}). Try again.`);
       return data;
     }
 
-    function fmtMetres(m) {
+    /* ------------------------------------------------------------------
+       Plain-language helpers
+       ------------------------------------------------------------------ */
+    function el(tag, props = {}, ...children) {
+      const node = document.createElement(tag);
+      for (const [key, value] of Object.entries(props)) {
+        if (key === "class") node.className = value;
+        else if (key === "text") node.textContent = value;
+        else node.setAttribute(key, value);
+      }
+      for (const child of children) {
+        if (child == null) continue;
+        node.append(child instanceof Node ? child : document.createTextNode(child));
+      }
+      return node;
+    }
+
+    function severityOf(m) {
+      if (m == null) return null;
+      return m < DENSE_M ? "dense" : m < REDUCED_M ? "reduced" : "clear";
+    }
+    function metresText(m) {
       if (m == null) return "–";
-      return m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : `${Math.round(m)} m`;
+      return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`;
     }
-    function fmtHour(iso) {
-      // Forecast times are UTC. Show them in this device's time zone, and say which one.
-      return new Date(iso + "Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+    function clockText(d) {
+      return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     }
-    function fmtFull(iso) {
-      if (!iso) return "";
-      return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    function dayWord(d, now) {
+      const tomorrow = new Date(now);
+      tomorrow.setDate(now.getDate() + 1);
+      if (d.toDateString() === now.toDateString()) return "today";
+      if (d.toDateString() === tomorrow.toDateString()) return "tomorrow";
+      return "on " + d.toLocaleDateString([], { weekday: "long" });
     }
-    function fmtAgo(iso) {
+    function partOfDay(d) {
+      const h = d.getHours();
+      if (h >= 4 && h <= 11) return "morning";
+      if (h >= 12 && h <= 16) return "afternoon";
+      if (h >= 17 && h <= 20) return "evening";
+      return "overnight";
+    }
+    function agoText(iso) {
       if (!iso) return "not yet";
       const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
       if (mins < 1) return "just now";
       if (mins < 60) return `${mins} min ago`;
       return `${Math.round(mins / 60)} h ago`;
     }
-
-    const STATUS = {
-      risk: "Fog risk",
-      clear: "Clear",
-      no_data: "No forecast data",
-      pending: "Waiting for first check",
-    };
-    const STATUS_TEXT = {
-      risk: "Forecast below your limit",
-      clear: "Forecast above your limit",
-      no_data: "No usable forecast for this place",
-      pending: "First forecast arrives within 15 minutes",
-    };
-
-    function pill(status) {
-      const span = document.createElement("span");
-      const key = status in STATUS ? status : "pending";
-      span.className = `pill ${key}`;
-      span.textContent = STATUS[key];
-      return span;
+    function fullTime(iso) {
+      if (!iso) return "";
+      return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    }
+    function zoneName() {
+      try {
+        return new Intl.DateTimeFormat([], { timeZoneName: "short" }).formatToParts(new Date())
+          .find((p) => p.type === "timeZoneName").value;
+      } catch { return ""; }
     }
 
-    // Radial visibility gauge: arc length = lowest visibility on a scale, tick = alert limit.
-    function gaugeFor(w) {
-      const size = 150, cx = 75, cy = 78, r = 62;
-      const scale = Math.min(MAX_VISIBILITY, Math.max(w.thresholdMeters * 2, (w.worstVisibilityM || 0) * 1.3, 1000));
-      const frac = w.worstVisibilityM == null ? 0 : Math.min(w.worstVisibilityM / scale, 1);
-      const angle = (f) => Math.PI * (1 - f); // 0 at left, 1 at right, across the top
-      const pt = (f) => [cx + r * Math.cos(angle(f)), cy - r * Math.sin(angle(f))];
-      const [sx, sy] = pt(0), [ex, ey] = pt(1);
-      const [fx, fy] = pt(frac);
-      const [tx1, ty1] = [cx + (r - 9) * Math.cos(angle(w.thresholdMeters / scale)), cy - (r - 9) * Math.sin(angle(w.thresholdMeters / scale))];
-      const [tx2, ty2] = [cx + (r + 7) * Math.cos(angle(w.thresholdMeters / scale)), cy - (r + 7) * Math.sin(angle(w.thresholdMeters / scale))];
-      const color = w.status === "risk" ? "var(--risk)" : w.status === "clear" ? "var(--clear)" : "var(--muted)";
-      const wrap = document.createElement("div");
-      wrap.className = "gauge" + (w.worstVisibilityM == null ? " is-empty" : "");
-      wrap.setAttribute("role", "img");
-      wrap.setAttribute("aria-label", w.worstVisibilityM == null
-        ? "No visibility value available"
-        : `Lowest forecast visibility ${fmtMetres(w.worstVisibilityM)}; alert limit ${fmtMetres(w.thresholdMeters)}`);
-      wrap.innerHTML = `
-        <svg viewBox="0 0 ${size} 88" aria-hidden="true">
-          <path class="track" d="M${sx.toFixed(1)} ${sy.toFixed(1)} A ${r} ${r} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke-width="10" stroke-linecap="round"/>
-          <path class="fill" d="M${sx.toFixed(1)} ${sy.toFixed(1)} A ${r} ${r} 0 0 1 ${fx.toFixed(1)} ${fy.toFixed(1)}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" pathLength="100" style="stroke-dasharray:${w.worstVisibilityM == null ? 0 : 100} 100"/>
-          <line class="tick" x1="${tx1.toFixed(1)}" y1="${ty1.toFixed(1)}" x2="${tx2.toFixed(1)}" y2="${ty2.toFixed(1)}"/>
-        </svg>
-        <div class="gauge-value">
-          <b>${w.worstVisibilityM == null ? "–" : fmtMetres(w.worstVisibilityM)}</b>
-          <small>lowest, next 6 h</small>
-        </div>`;
-      return wrap;
+    // Forecast hours as dates. The server stores UTC hour strings without a zone marker.
+    function hourPoints(w) {
+      return (w.forecast || []).map((p) => ({ t: new Date(p.time + "Z"), v: p.visibilityM }));
     }
-
-    // Timeline: one bar per forecast hour, coloured against the alert limit.
-    function timelineSvg(watch) {
-      const points = (watch.forecast || []).filter((p) => p.visibilityM != null);
-      const svg = document.createElementNS(SVG_NS, "svg");
-      const W = 600, H = 120, top = 8, base = 98;
-      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-      svg.setAttribute("preserveAspectRatio", "none");
-      svg.setAttribute("role", "img");
-      const title = document.createElementNS(SVG_NS, "title");
-      title.textContent = points.length
-        ? `Visibility forecast for the next hours. Alert limit ${fmtMetres(watch.thresholdMeters)}.`
-        : "No visibility forecast available";
-      svg.appendChild(title);
-
-      if (!points.length) {
-        const t = document.createElementNS(SVG_NS, "text");
-        t.setAttribute("x", W / 2); t.setAttribute("y", H / 2);
-        t.setAttribute("text-anchor", "middle");
-        t.setAttribute("fill", "#94a8bb");
-        t.setAttribute("font-size", "14");
-        t.textContent = "No visibility data for this place yet";
-        svg.appendChild(t);
-        return svg;
+    // Every run of consecutive hours below a visibility limit, across the stored 24 h.
+    // Defaults to the place's own alert limit.
+    function runsBelowLimit(w, limit = w.thresholdMeters) {
+      const runs = [];
+      let run = null;
+      let prev = null;
+      for (const p of hourPoints(w)) {
+        const below = p.v != null && p.v < limit;
+        const consecutive = prev && p.t - prev.t === HOUR_MS;
+        if (below && (!run || consecutive)) {
+          if (run) run.push(p); else { run = [p]; runs.push(run); }
+        } else if (below) {
+          run = [p]; runs.push(run);
+        } else {
+          run = null;
+        }
+        prev = p;
       }
-
-      const scaleMax = Math.min(MAX_VISIBILITY, Math.max(watch.thresholdMeters * 2, ...points.map((p) => p.visibilityM)));
-      const plotH = base - top;
-      const y = (v) => base - (Math.min(v, scaleMax) / scaleMax) * plotH;
-      const slot = W / points.length;
-      const barW = Math.max(10, slot - 12);
-
-      points.forEach((p, i) => {
-        const x = i * slot + (slot - barW) / 2;
-        const yy = y(p.visibilityM);
-        const risky = p.visibilityM < watch.thresholdMeters;
-        const rect = document.createElementNS(SVG_NS, "rect");
-        rect.setAttribute("x", x.toFixed(1));
-        rect.setAttribute("y", yy.toFixed(1));
-        rect.setAttribute("width", barW.toFixed(1));
-        rect.setAttribute("height", (base - yy).toFixed(1));
-        rect.setAttribute("rx", "5");
-        rect.setAttribute("class", "bar " + (risky ? "is-risk" : "is-ok"));
-        rect.style.setProperty("--i", i);
-        const tip = document.createElementNS(SVG_NS, "title");
-        tip.textContent = `${fmtHour(p.time)}: ${fmtMetres(p.visibilityM)}${risky ? " (below your limit)" : ""}`;
-        rect.appendChild(tip);
-        svg.appendChild(rect);
-      });
-
-      const ty = y(watch.thresholdMeters);
-      const line = document.createElementNS(SVG_NS, "line");
-      line.setAttribute("class", "threshold");
-      line.setAttribute("x1", 0); line.setAttribute("x2", W);
-      line.setAttribute("y1", ty.toFixed(1)); line.setAttribute("y2", ty.toFixed(1));
-      svg.appendChild(line);
-      return svg;
+      return runs;
+    }
+    // Prefer a run that starts within the six-hour alert window, else the first one.
+    // A dense-fog message uses only the hours under 400 m, so it does not cover milder hours.
+    function pickRun(w, now, limit = w.thresholdMeters) {
+      const runs = runsBelowLimit(w, limit);
+      const soon = runs.find((r) => r[0].t.getTime() <= now.getTime() + ALERT_WINDOW_H * HOUR_MS);
+      return soon || runs[0] || null;
+    }
+    function whenText(run, now) {
+      const start = run[0].t;
+      const end = new Date(run[run.length - 1].t.getTime() + HOUR_MS);
+      const day = dayWord(start, now);
+      if (run.length === 1) return `around ${clockText(start)} ${day}`;
+      return `between ${clockText(start)} and ${clockText(end)} ${day}`;
     }
 
-    const ICON_ALERT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a4 4 0 0 0-4 4v2.2L2.8 11h10.4L12 8.7V6.5a4 4 0 0 0-4-4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.6 13a1.5 1.5 0 0 0 2.8 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
-
-    function placeCard(w, index) {
-      const card = document.createElement("article");
-      // A stale status is not current, so it gets no risk or clear colouring.
-      const old = !!(w.checkedAt && w.isStale);
-      card.className = "place " + (old ? "" : w.status === "risk" ? "is-risk" : w.status === "clear" ? "is-clear" : "");
-      card.style.setProperty("--i", index);
-
-      const head = document.createElement("div");
-      head.className = "place-head";
-      const titleBox = document.createElement("div");
-      const title = document.createElement("h3");
-      title.textContent = w.label;
-      const checked = document.createElement("p");
-      checked.className = "checked";
-      checked.textContent = w.checkedAt ? `Forecast checked ${fmtAgo(w.checkedAt)}` : "Not checked yet";
-      if (w.checkedAt) checked.title = `Last checked ${fmtFull(w.checkedAt)} (your time zone)`;
-      titleBox.append(title, checked);
-      const badge = old ? pill("no_data") : pill(w.status || "pending");
-      if (old) badge.textContent = "Out of date";
-      head.append(titleBox, badge);
-
-      const body = document.createElement("div");
-      body.className = "place-body";
-      body.appendChild(gaugeFor(w));
-
-      const facts = document.createElement("dl");
-      facts.className = "facts";
-      const addFact = (label, value) => {
-        const row = document.createElement("div");
-        const dt = document.createElement("dt"); dt.textContent = label;
-        const dd = document.createElement("dd"); dd.textContent = value;
-        row.append(dt, dd);
-        facts.appendChild(row);
+    // Plain status for one place. Uses the server's six-hour status, then describes the timing.
+    function statusOf(w, now) {
+      if (!w.checkedAt) {
+        return { tone: "warn", pill: "pill warn", label: "Waiting for first forecast",
+          text: "The first forecast arrives within 15 minutes of turning on alerts." };
+      }
+      if (w.isStale) {
+        return { tone: "warn", pill: "pill warn", label: "Forecast out of date",
+          text: `Last checked ${agoText(w.checkedAt)}. Don't rely on this until it updates.` };
+      }
+      if (w.status === "no_data" || w.worstVisibilityM == null) {
+        return { tone: "warn", pill: "pill warn", label: "Forecast unavailable",
+          text: "The forecast has no usable visibility values for this place right now." };
+      }
+      if (w.status === "risk") {
+        const sev = w.severity || severityOf(w.worstVisibilityM);
+        const dense = sev === "dense";
+        const run = dense ? (pickRun(w, now, DENSE_M) || pickRun(w, now)) : pickRun(w, now);
+        const when = run ? whenText(run, now) : "within the next six hours";
+        if (sev === "clear") {
+          // Above the 1 km fog level: only the owner's custom alert limit was crossed.
+          return { tone: "warn", pill: "pill warn", label: "Below your alert limit",
+            text: `Forecast visibility drops to ${metresText(w.worstVisibilityM)} ${when}. That is above the 1 km fog level, so fog isn't expected. Your own alert limit is ${metresText(w.thresholdMeters)}.` };
+        }
+        return dense
+          ? { tone: "dense", pill: "pill dense", label: "Dense fog possible",
+              text: `Very poor visibility is forecast ${when}. Allow extra time, and check conditions before you set out.` }
+          : { tone: "reduced", pill: "pill reduced", label: "Reduced visibility possible",
+              text: `Visibility may be reduced ${when}. Allow a little extra time if you're travelling then.` };
+      }
+      const later = runsBelowLimit(w)[0];
+      return {
+        tone: "clear", pill: "pill clear", label: "Clear conditions expected",
+        text: later
+          ? `Clear for the next six hours. Reduced visibility is possible ${whenText(later, now)}.`
+          : "No fog expected in the next 24 hours. You probably won't need to change your plans.",
       };
-      addFact("Alert limit", fmtMetres(w.thresholdMeters));
-      addFact("Lowest at", w.worstAt ? fmtHour(w.worstAt) : "–");
-      addFact("Forecast", w.status === "risk" ? "Below your limit" : w.status === "clear" ? "Above your limit" : STATUS_TEXT[w.status] || STATUS_TEXT.pending);
-      body.appendChild(facts);
-      card.append(head, body);
+    }
 
-      if (w.worstVisibilityM != null) {
-        const range = document.createElement("div");
-        range.className = "range";
-        range.setAttribute("aria-hidden", "true");
-        const scale = Math.min(MAX_VISIBILITY, Math.max(w.thresholdMeters * 2, w.worstVisibilityM * 1.3, 1000));
-        const track = document.createElement("div");
-        track.className = "range-track";
-        const fill = document.createElement("div");
-        fill.className = "range-fill";
-        fill.style.width = `${Math.min(100, (w.worstVisibilityM / scale) * 100).toFixed(1)}%`;
-        fill.style.background = w.status === "risk" ? "var(--risk)" : "var(--clear)";
-        const tick = document.createElement("div");
-        tick.className = "range-tick";
-        tick.style.left = `${Math.min(100, (w.thresholdMeters / scale) * 100).toFixed(1)}%`;
-        track.append(fill, tick);
-        const labels = document.createElement("div");
-        labels.className = "range-labels";
-        labels.innerHTML = "<span>0 m</span><span>Visibility range</span><span>" + fmtMetres(scale) + "</span>";
-        range.append(track, labels);
-        card.appendChild(range);
+    /* ------------------------------------------------------------------
+       Summary (hero card) generated from the real data
+       ------------------------------------------------------------------ */
+    function greeting(now) {
+      const h = now.getHours();
+      return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+    }
+
+    function summaryFor(watches, now) {
+      const hi = greeting(now);
+      if (!watches.length) {
+        return { title: `${hi}. Let's find your place.`,
+          body: "Use your current location or search for the city or area you leave from. We'll check its forecast every 15 minutes and tell you in plain words when fog could affect your day.",
+          risk: false };
       }
-
-      if (w.checkedAt && w.isStale) {
-        const stale = document.createElement("div");
-        stale.className = "stale";
-        stale.setAttribute("role", "note");
-        const strong = document.createElement("strong");
-        strong.textContent = "Forecast may be out of date. ";
-        const rest = document.createElement("span");
-        rest.textContent = `It was last checked ${Math.round(w.forecastAgeMinutes / 60 * 10) / 10} h ago. The checker may be failing for this place.`;
-        stale.append(strong, rest);
-        card.appendChild(stale);
+      const live = watches.filter((w) => w.checkedAt && !w.isStale && w.status !== "no_data" && w.worstVisibilityM != null);
+      if (!live.length) {
+        const stale = watches.some((w) => w.checkedAt && w.isStale);
+        return stale
+          ? { title: `${hi}. Some forecasts are out of date.`, body: "We can't confirm the latest conditions for your places right now. Try again shortly.", risk: false }
+          : { title: `${hi}. We're waiting for the first forecasts.`, body: "Forecasts arrive within 15 minutes of turning on alerts for a place.", risk: false };
       }
+      const rank = { dense: 0, reduced: 1, clear: 2 };
+      // Only dense or reduced visibility counts as fog. A custom limit above 1 km is not fog.
+      const fogRisk = live.filter((w) => w.status === "risk" && (w.severity || severityOf(w.worstVisibilityM)) !== "clear");
+      const risky = fogRisk.sort((a, b) => rank[a.severity || severityOf(a.worstVisibilityM)] - rank[b.severity || severityOf(b.worstVisibilityM)])[0];
+      const pending = watches.length - live.length;
+      const tail = pending ? " Some places are still waiting for a forecast." : "";
+      if (risky) {
+        const dense = (risky.severity || severityOf(risky.worstVisibilityM)) === "dense";
+        const run = dense ? (pickRun(risky, now, DENSE_M) || pickRun(risky, now)) : pickRun(risky, now);
+        const part = run ? partOfDay(run[0].t) : "";
+        const day = run ? dayWord(run[0].t, now) : "soon";
+        const when = run ? whenText(run, now) : "within the next six hours";
+        return {
+          title: `${hi}! Fog may affect ${part ? part + " " : ""}travel in ${risky.label} ${day}.`,
+          body: `${dense ? "Very poor visibility" : "Visibility may be reduced"} ${when}. Leave with extra time, and check conditions before you set out.${tail}`,
+          risk: true,
+        };
+      }
+      const laterAny = live.map((w) => ({ w, run: runsBelowLimit(w)[0] })).find((x) => x.run);
+      const names = live.length === 1 ? live[0].label : `${live.length} places`;
+      if (laterAny) {
+        return {
+          title: `${hi}! Fog is unlikely in ${names} for the next six hours.`,
+          body: `Reduced visibility is possible ${whenText(laterAny.run, now)} in ${laterAny.w.label}. Check again closer to the time.${tail}`,
+          risk: false,
+        };
+      }
+      return {
+        title: `${hi}! Fog is unlikely in ${names} over the next 24 hours.`,
+        body: `You probably won't need to change your plans.${tail}`,
+        risk: false,
+      };
+    }
 
-      const hasPoints = (w.forecast || []).some((p) => p.visibilityM != null);
-      const timeline = document.createElement("div");
-      timeline.className = "timeline";
-      const tHead = document.createElement("div");
-      tHead.className = "timeline-head";
-      tHead.innerHTML = "<span>Next six hours</span><span>Each bar is one forecast hour</span>";
-      timeline.append(tHead, timelineSvg(w));
-      const foot = document.createElement("div");
-      foot.className = "timeline-foot";
-      const first = w.forecast && w.forecast[0] ? fmtHour(w.forecast[0].time) : "";
-      const last = w.forecast && w.forecast.length ? fmtHour(w.forecast[w.forecast.length - 1].time) : "";
-      const s1 = document.createElement("span"); s1.textContent = first;
-      const s2 = document.createElement("span"); s2.textContent = last;
-      foot.append(s1, s2);
-      if (hasPoints) timeline.appendChild(foot);
-      const legend = document.createElement("div");
-      legend.className = "legend";
-      legend.innerHTML = `<span><i style="background:var(--clear)"></i>Above limit</span>
-        <span><i style="background:var(--risk)"></i>Below limit</span>
-        <span><i class="dash"></i>Your alert limit</span>`;
-      timeline.appendChild(legend);
-      card.appendChild(timeline);
+    function renderSummary(watches, now) {
+      const s = summaryFor(watches, now);
+      const card = $("summary");
+      card.classList.toggle("is-risk", s.risk);
+      $("summary-title").textContent = s.title;
+      $("summary-body").textContent = s.body;
+      const newest = watches.map((w) => w.checkedAt).filter(Boolean).sort().pop();
+      $("summary-updated").textContent = newest
+        ? `Forecast updated ${agoText(newest)}. Times are shown in ${zoneName() || "your time zone"}.`
+        : "";
+    }
 
-      const footer = document.createElement("div");
-      footer.className = "place-foot";
-      const alert = document.createElement("span");
-      alert.className = "alert-state";
-      alert.innerHTML = `${ICON_ALERT}<span>Emailed when fog risk starts or clears</span>`;
-      const del = document.createElement("button");
-      del.type = "button";
-      del.className = "btn danger small";
-      del.textContent = "Remove";
-      del.setAttribute("aria-label", `Remove ${w.label}`);
+    /* ------------------------------------------------------------------
+       Dashboard
+       ------------------------------------------------------------------ */
+    function placeCard(w, index, now) {
+      const st = statusOf(w, now);
+      const card = el("article", { class: `place tone-${st.tone}`, style: `--i:${index}`, "aria-labelledby": `place-${index}` });
+
+      const head = el("div", { class: "place-head" });
+      const titleBox = el("div", {}, el("h3", { id: `place-${index}`, text: w.label }),
+        el("p", { class: "meta", title: w.checkedAt ? `Checked ${fullTime(w.checkedAt)} (your time zone)` : "", text: w.checkedAt ? `Updated ${agoText(w.checkedAt)}` : "Not checked yet" }));
+      const pill = el("span", { class: st.pill, text: st.label });
+      head.append(titleBox, pill);
+
+      const verdict = el("p", { class: "verdict", text: st.text });
+      const monitor = el("p", { class: "monitor" });
+      monitor.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a4 4 0 0 0-4 4v2.2L2.8 11h10.4L12 8.7V6.5a4 4 0 0 0-4-4Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M6.6 13a1.5 1.5 0 0 0 2.8 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span>We email you if fog may affect travel starts, and when it clears.</span>';
+
+      const details = el("details", { class: "weather" },
+        el("summary", { text: "Weather details" }),
+        weatherDetails(w, now));
+
+      const del = el("button", { type: "button", class: "btn danger small", "aria-label": `Remove ${w.label}`, text: "Remove" });
       del.addEventListener("click", () => removeWatch(w.routeId, del, w.label));
-      footer.append(alert, del);
-      card.appendChild(footer);
+      const foot = el("div", { class: "place-foot" }, el("span", { class: "meta", text: "Alerts on" }), del);
+
+      card.append(head, verdict, monitor, details, foot);
       return card;
     }
 
-    // Preview: the place that most needs attention, from real data only.
-    function renderPreview(watches) {
-      const box = $("preview");
-      box.textContent = "";
-      const withData = watches.filter((w) => w.worstVisibilityM != null);
-      if (!watches.length) {
-        box.innerHTML = `<p class="kicker">Live from your places</p><h2>Nothing to show yet</h2>
-          <p class="preview-empty"><strong>Add the place you leave from.</strong>Its six-hour visibility forecast will appear here after its first check.</p>`;
-        return;
+    // Technical values, kept out of the main view. Source and meaning are stated.
+    function weatherDetails(w, now) {
+      const wrap = el("div");
+      const points = hourPoints(w).filter((p) => p.v != null);
+      const lowest = w.worstVisibilityM;
+      const facts = el("dl", { class: "facts" });
+      const add = (label, value, wide) => facts.append(el("div", { class: wide ? "wide" : "" }, el("dt", { text: label }), el("dd", { text: value })));
+      add("Lowest forecast visibility", lowest == null ? "No value" : `${metresText(lowest)}${w.worstAt ? ` around ${clockText(new Date(w.worstAt + "Z"))}` : ""}`);
+      add("Your alert limit", metresText(w.thresholdMeters));
+      add("Severity band", lowest == null ? "–" : { dense: "Dense fog (under 400 m)", reduced: "Reduced visibility (under 1 km)", clear: "Above 1 km" }[severityOf(lowest)]);
+      add("Last checked", w.checkedAt ? `${fullTime(w.checkedAt)} ${zoneName()}`.trim() : "Not yet");
+      add("Source", "Open-Meteo hourly visibility forecast for the nearest model grid point. It describes a wider area, not your street. Forecast only, not a live reading.", true);
+      wrap.append(facts);
+
+      if (!points.length) {
+        wrap.append(el("p", { class: "weather-note", text: "No hourly visibility values are available for this place yet." }));
+        return wrap;
       }
-      const urgency = (w) => (w.worstVisibilityM == null ? Infinity : w.worstVisibilityM / w.thresholdMeters);
-      const top = withData.length ? withData.reduce((a, b) => (urgency(b) < urgency(a) ? b : a)) : watches[0];
-      const kicker = document.createElement("p");
-      kicker.className = "kicker";
-      kicker.textContent = withData.length ? "Most urgent right now" : "Waiting for a forecast";
-      const h2 = document.createElement("h2");
-      h2.textContent = top.label;
-      const row = document.createElement("div");
-      row.style.cssText = "display:flex;align-items:center;gap:18px;flex-wrap:wrap";
-      row.append(gaugeFor(top));
-      const side = document.createElement("div");
-      side.style.cssText = "display:grid;gap:10px;min-width:0;flex:1";
-      side.append(pill(top.status || "pending"));
-      const p = document.createElement("p");
-      p.className = "checked";
-      p.textContent = top.checkedAt ? `Forecast checked ${fmtAgo(top.checkedAt)}` : "Not checked yet";
-      const p2 = document.createElement("p");
-      p2.className = "preview-empty";
-      p2.textContent = top.worstVisibilityM == null
-        ? "No visibility value for this place yet."
-        : `Alert limit ${fmtMetres(top.thresholdMeters)}. Lowest forecast ${fmtMetres(top.worstVisibilityM)}${top.worstAt ? ` at ${fmtHour(top.worstAt)}` : ""}.`;
-      side.append(p, p2);
-      row.append(side);
-      box.append(kicker, h2, row);
+      const n = points.length;
+      const strip = el("div", { class: "strip", style: `--n:${n}`, role: "img",
+        "aria-label": `Hourly forecast for the next ${n} hours: ${points.filter((p) => p.v < DENSE_M).length} very poor, ${points.filter((p) => p.v >= DENSE_M && p.v < REDUCED_M).length} reduced, the rest clear.` });
+      for (const p of points) {
+        const sev = severityOf(p.v);
+        const cell = el("span", { class: sev === "clear" ? "clear" : sev, title: `${clockText(p.t)}: ${metresText(p.v)}` });
+        strip.append(cell);
+      }
+      const labels = el("div", { class: "strip-labels", "aria-hidden": "true" },
+        el("span", { text: clockText(points[0].t) }),
+        el("span", { text: clockText(points[Math.floor(n / 2)].t) }),
+        el("span", { text: clockText(points[n - 1].t) }));
+      const legend = el("div", { class: "legend" },
+        el("span", {}, el("i", { style: "background:var(--dense)" }), `Under 400 m: dense fog`),
+        el("span", {}, el("i", { style: "background:var(--reduced)" }), "400 m to 1 km: reduced"),
+        el("span", {}, el("i", { style: "background:var(--clear);opacity:.7" }), "Over 1 km: clear"));
+      wrap.append(strip, labels, legend,
+        el("p", { class: "weather-note", text: `Each block is one forecast hour, in ${zoneName() || "your time zone"}. Your alert limit is ${metresText(w.thresholdMeters)}.` }));
+      return wrap;
     }
 
-    // Shown in the hero when the first load fails: no fake status, just the fact.
-    function renderPreviewUnavailable() {
-      $("preview").innerHTML = '<p class="kicker">Live from your places</p><h2>Forecasts unavailable</h2>' +
-        '<p class="preview-empty"><strong>Can\'t reach Fog Watch right now.</strong>Try again in a moment. Your places and their forecasts will show here once the page loads.</p>';
-    }
-
-    function renderSummary(watches) {
-      const risk = watches.filter((w) => w.status === "risk").length;
+    function renderStats(watches, now) {
       $("stat-total").textContent = watches.length;
+      // Counts only fog (dense or reduced), not a custom alert limit above 1 km.
+      const alerts = watches.filter((w) => w.status === "risk" && !(w.checkedAt && w.isStale)
+        && (w.severity || severityOf(w.worstVisibilityM)) !== "clear").length;
       const riskEl = $("stat-risk");
-      riskEl.textContent = risk;
-      riskEl.classList.toggle("risk", risk > 0);
+      riskEl.textContent = alerts;
+      riskEl.classList.toggle("alert", alerts > 0);
       const checks = watches.map((w) => w.checkedAt).filter(Boolean).sort();
-      $("stat-checked").textContent = checks.length ? fmtAgo(checks[checks.length - 1]) : "–";
+      $("stat-checked").textContent = checks.length ? agoText(checks[checks.length - 1]) : "–";
     }
 
-    function renderList(watches) {
+    function welcomeCard() {
+      const box = el("div", { class: "welcome" });
+      const art = el("div", { class: "welcome-art" });
+      art.innerHTML = '<img src="assets/fog-empty-road.jpg" alt="" width="1600" height="1067" loading="lazy">';
+      const body = el("div", { class: "welcome-body" },
+        el("h3", { text: "Know when fog could affect your day." }),
+        el("p", { text: "Set up in three steps. Nothing to configure beyond the place you leave from." }),
+        el("ol", {},
+          el("li", { text: "Use your location, or search for the city or area you leave from." }),
+          el("li", { text: "Turn on alerts. The default is \"Alert me when fog may affect travel.\"" }),
+          el("li", { text: "Get an email when fog may affect travel starts, and when it clears." })),
+        el("a", { class: "btn primary", href: "#setup", text: "Start set up" }));
+      box.append(art, body);
+      return box;
+    }
+
+    function renderList(watches, now) {
       const list = $("list");
       list.textContent = "";
       $("list-sub").textContent = watches.length
-        ? "Six-hour visibility forecast, checked every 15 minutes, in your time zone."
-        : "Your saved places appear here, each with its own forecast.";
-      if (!watches.length) {
-        const empty = document.createElement("div");
-        empty.className = "empty";
-        const art = document.createElement("div");
-        art.className = "empty-art";
-        art.innerHTML = '<img src="assets/fog-empty-road.jpg" alt="" width="1600" height="1067" loading="lazy">';
-        const body = document.createElement("div");
-        body.className = "empty-body";
-        body.innerHTML = `<h3>No places yet</h3>
-          <p>Add the place you leave from. Fog Watch will check its visibility forecast every 15 minutes and show the next six hours here.</p>
-          <a class="btn primary" href="#add" id="empty-add">Add your first place</a>`;
-        empty.append(art, body);
-        list.appendChild(empty);
-        return;
-      }
-      watches.forEach((w, i) => list.appendChild(placeCard(w, i)));
+        ? "Fog outlook for the next 24 hours, updated every 15 minutes."
+        : "Your places appear here, each with its own forecast.";
+      if (!watches.length) { list.append(welcomeCard()); return; }
+      watches.forEach((w, i) => list.append(placeCard(w, i, now)));
     }
 
     function showLoading() {
       const list = $("list");
       list.textContent = "";
-      for (let i = 0; i < 2; i++) {
-        const s = document.createElement("div");
-        s.className = "skeleton";
-        s.setAttribute("aria-hidden", "true");
-        list.appendChild(s);
-      }
+      for (let i = 0; i < 2; i++) list.append(el("div", { class: "skeleton", "aria-hidden": "true" }));
     }
 
     let loadedOnce = false;
@@ -789,16 +843,19 @@
       if (!loadedOnce) showLoading();
       try {
         const data = await api("/api/watches");
-        renderSummary(data.watches);
-        renderPreview(data.watches);
-        renderList(data.watches);
+        const now = new Date();
+        renderSummary(data.watches, now);
+        renderStats(data.watches, now);
+        renderList(data.watches, now);
         loadedOnce = true;
         hideBanner();
       } catch (err) {
         showBanner(err.message, true);
         if (!loadedOnce) {
           $("list").textContent = "";
-          renderPreviewUnavailable();
+          $("summary-title").textContent = "Forecasts unavailable";
+          $("summary-body").textContent = "Fog Watch can't be reached right now. Try again in a moment; your places and their forecasts will show here once it responds.";
+          $("summary-updated").textContent = "";
         }
       }
     }
@@ -808,9 +865,7 @@
       $("banner-retry").hidden = !retry;
       $("global-banner").classList.add("show");
     }
-    function hideBanner() {
-      $("global-banner").classList.remove("show");
-    }
+    function hideBanner() { $("global-banner").classList.remove("show"); }
 
     async function removeWatch(id, button, label) {
       if (!confirm(`Remove "${label}"? You will stop getting alerts for it.`)) return;
@@ -825,101 +880,269 @@
       }
     }
 
-    // A write without a key: open the owner panel and put the cursor in its field.
     function revealKeyField() {
-      document.querySelector("details.owner").open = true;
+      document.getElementById("owner-box").open = true;
       keyInput.focus();
     }
 
+    /* ------------------------------------------------------------------
+       Location: one flow for every permission state.
+       ------------------------------------------------------------------ */
+    let locating = false;
+    let chosen = null; // { name, lat, lon } once a place is picked
+
+    function locateMessage(kind, text, { retry = false } = {}) {
+      const box = $("locate-msg");
+      box.className = "locate-msg" + (kind === "bad" ? " bad" : kind === "warn" ? " warn" : "");
+      box.textContent = text;
+      if (retry) {
+        const button = el("button", { type: "button", class: "btn ghost small retry", text: "Try again" });
+        button.addEventListener("click", locateMe);
+        box.append(document.createElement("br"), button);
+      }
+    }
+
+    function setLocating(busy) {
+      $("locate-btn").disabled = busy;
+      $("hero-locate").disabled = busy;
+    }
+
+    function locateMe() {
+      if (locating) return;
+      // Insecure pages (plain http on a non-local host) cannot use geolocation at all.
+      if (!window.isSecureContext) {
+        devLog("insecure context; geolocation unavailable");
+        locateMessage("warn", "Automatic location needs a secure page (https) or localhost. This page was opened over plain http, so your browser won't ask for your location. Search for your city or area instead.");
+        $("place-search").focus();
+        return;
+      }
+      if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== "function") {
+        devLog("geolocation API missing");
+        locateMessage("warn", "This browser can't share location. Search for your city or area instead.");
+        $("place-search").focus();
+        return;
+      }
+      locating = true;
+      setLocating(true);
+      locateMessage("", "Finding your location… If your browser asks, choose Allow.");
+      // Permissions API is only used for diagnostics. Some browsers do not support it,
+      // so the Geolocation call below is always the source of truth.
+      const checkPermission = navigator.permissions && navigator.permissions.query
+        ? navigator.permissions.query({ name: "geolocation" }).then((p) => p.state).catch(() => "unknown")
+        : Promise.resolve("unsupported");
+      checkPermission.then((state) => {
+        devLog("permission state before request:", state);
+        try {
+          navigator.geolocation.getCurrentPosition(onFix, onGeoError, {
+            enableHighAccuracy: false,
+            timeout: 20000,
+            maximumAge: 300000,
+          });
+        } catch (err) {
+          // Release the button if the browser throws instead of calling back.
+          devLog("geolocation threw:", err.name);
+          finishLocating();
+          locateMessage("warn", "This browser couldn't start a location request. Search for your city or area instead.");
+        }
+      });
+    }
+
+    function finishLocating() { locating = false; setLocating(false); }
+
+    function onGeoError(err) {
+      finishLocating();
+      devLog("geolocation error code:", err.code);
+      // Only code 1 means the browser refused access. Everything else is a different problem.
+      if (err.code === 1) {
+        locateMessage("bad", "Location access is blocked for this site. Open your browser's site settings (the lock or tune icon in the address bar), set Location to Allow, then press the button again. Or search for your city or area.");
+      } else if (err.code === 3) {
+        locateMessage("warn", "Finding your location took too long. Try again, or search for your city or area.", { retry: true });
+      } else {
+        locateMessage("warn", "Your device couldn't work out where it is. Check that location services are on, or search for your city or area.", { retry: true });
+      }
+    }
+
+    async function onFix(pos) {
+      devLog("fix received; accuracy metres:", Math.round(pos.coords.accuracy));
+      const lat = Number(pos.coords.latitude.toFixed(4));
+      const lon = Number(pos.coords.longitude.toFixed(4));
+      locateMessage("", "Found you. Looking up the name of your area…");
+      let name = null;
+      try {
+        name = await reverseName(lat, lon);
+      } catch (err) {
+        devLog("reverse lookup failed:", err.name || "error");
+      }
+      finishLocating();
+      if (name) {
+        selectPlace({ name, lat, lon });
+        locateMessage("", "");
+      } else {
+        // Keep the valid coordinates. Only the name is missing.
+        selectPlace({ name: "Current location", lat, lon });
+        locateMessage("warn", "We found you, but couldn't look up the area's name just now. It's saved as \"Current location\" and you can rename it below.");
+      }
+    }
+
+    // Name of the area from OpenStreetMap (Nominatim). Free, no key; keep requests occasional.
+    async function reverseName(lat, lon) {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=12&addressdetails=1&accept-language=en&lat=${lat}&lon=${lon}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch(url, { headers: { Accept: "application/json" }, signal: controller.signal });
+        if (!res.ok) throw new Error(`lookup ${res.status}`);
+        const data = await res.json();
+        const a = data.address || {};
+        const first = a.suburb || a.neighbourhood || a.city_district || a.locality || a.town || a.village;
+        const second = a.city || a.town || a.municipality || a.county || a.state_district;
+        const parts = [...new Set([first, second].filter(Boolean))];
+        return parts.length ? parts.join(", ") : null;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function selectPlace(place) {
+      chosen = place;
+      $("label").value = place.name.slice(0, 60);
+      fieldError("label", "");
+      renderChosen();
+      $("save-btn").disabled = false;
+      $("search-results").textContent = "";
+      $("search-msg").textContent = "";
+      setMsg("", "");
+      $("label").focus();
+    }
+
+    function renderChosen() {
+      const box = $("chosen-box");
+      box.textContent = "";
+      if (!chosen) {
+        box.append(el("div", { class: "chosen-empty", text: "No place chosen yet. Use your location or search above." }));
+        $("save-btn").disabled = true;
+        return;
+      }
+      const card = el("div", { class: "chosen" },
+        el("small", { text: "Your place" }),
+        el("strong", { text: chosen.name }),
+        el("button", { type: "button", class: "btn ghost small", id: "change-place", text: "Change place" }));
+      box.append(card);
+      $("change-place").addEventListener("click", () => {
+        chosen = null;
+        renderChosen();
+        $("place-search").focus();
+      });
+    }
+
+    /* Search (Open-Meteo geocoding: free, no key) */
+    let searchTimer = null;
+    let searchController = null;
+    $("place-search").addEventListener("input", (event) => {
+      clearTimeout(searchTimer);
+      const q = event.target.value.trim();
+      if (q.length < 2) { clearResults(); return; }
+      searchTimer = setTimeout(() => runSearch(q), 350);
+    });
+
+    function clearResults() {
+      $("search-results").textContent = "";
+      $("search-msg").textContent = "";
+    }
+
+    async function runSearch(q) {
+      if (searchController) searchController.abort();
+      searchController = new AbortController();
+      $("search-msg").textContent = "Searching…";
+      $("search-results").textContent = "";
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`;
+        const res = await fetch(url, { signal: searchController.signal });
+        if (!res.ok) throw new Error(`search ${res.status}`);
+        const data = await res.json();
+        const results = data.results || [];
+        if (!results.length) {
+          $("search-msg").textContent = "No places found. Try a nearby larger city, or use your current location.";
+          return;
+        }
+        $("search-msg").textContent = "Pick the closest match:";
+        const list = $("search-results");
+        for (const r of results) {
+          const label = [r.name, r.admin1, r.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
+          const button = el("button", { type: "button", text: label });
+          button.addEventListener("click", () => selectPlace({ name: r.name + (r.admin1 ? `, ${r.admin1}` : ""), lat: Number(r.latitude.toFixed(4)), lon: Number(r.longitude.toFixed(4)) }));
+          list.append(el("li", {}, button));
+        }
+      } catch (err) {
+        if (err.name === "AbortError") return;
+        devLog("search failed:", err.message);
+        $("search-msg").textContent = "Search is unavailable right now. Try again, or use your current location.";
+      }
+    }
+
+    /* ------------------------------------------------------------------
+       Create: alert choice, validation, and server errors shown next to the field.
+       ------------------------------------------------------------------ */
+    function fieldError(id, message) {
+      const input = $(id);
+      const err = $(id + "-err");
+      if (err) err.textContent = message || "";
+      if (input) input.setAttribute("aria-invalid", message ? "true" : "false");
+    }
     function setMsg(text, kind) {
-      const el = $("form-msg");
-      el.textContent = text;
-      el.className = "msg" + (kind ? " " + kind : "");
+      const el2 = $("form-msg");
+      el2.textContent = text;
+      el2.className = "msg" + (kind ? " " + kind : "");
     }
-
-    function fieldError(input, errId, message) {
-      const el = $(errId);
-      el.textContent = message || "";
-      input.setAttribute("aria-invalid", message ? "true" : "false");
-    }
-
-    // Validate the form and show the problem next to the field that has it.
-    function validate(payload) {
-      const problems = {};
-      if (!payload.label) problems.label = "Give this place a name.";
-      if (!Number.isFinite(payload.latitude)) problems.latitude = "Enter a latitude, or use your current location.";
-      else if (payload.latitude < -90 || payload.latitude > 90) problems.latitude = "Latitude must be between -90 and 90.";
-      if (!Number.isFinite(payload.longitude)) problems.longitude = "Enter a longitude, or use your current location.";
-      else if (payload.longitude < -180 || payload.longitude > 180) problems.longitude = "Longitude must be between -180 and 180.";
-      if (!Number.isFinite(payload.thresholdMeters)) problems.threshold = "Enter an alert limit in metres.";
-      else if (payload.thresholdMeters < 100 || payload.thresholdMeters > 20000) problems.threshold = "Use a limit between 100 and 20,000 metres.";
-      return problems;
-    }
-
-    const FIELD_MAP = {
-      label: ["label", "label-err"],
-      latitude: ["latitude", "lat-err"],
-      longitude: ["longitude", "lon-err"],
-      threshold: ["threshold", "threshold-err"],
-    };
 
     $("watch-form").addEventListener("submit", async (event) => {
       event.preventDefault();
-      const btn = $("save-btn");
-      const payload = {
-        label: $("label").value.trim(),
-        latitude: $("latitude").value === "" ? NaN : Number($("latitude").value),
-        longitude: $("longitude").value === "" ? NaN : Number($("longitude").value),
-        thresholdMeters: $("threshold").value === "" ? NaN : Number($("threshold").value),
-      };
-      for (const [name, [inputId, errId]] of Object.entries(FIELD_MAP)) fieldError($(inputId), errId, "");
-      const problems = validate(payload);
-      for (const [name, message] of Object.entries(problems)) {
-        const [inputId, errId] = FIELD_MAP[name];
-        fieldError($(inputId), errId, message);
-      }
-      const firstProblem = Object.keys(problems)[0];
-      if (firstProblem) {
-        setMsg("Fix the highlighted fields to add this place.", "err");
-        $(FIELD_MAP[firstProblem][0]).focus();
+      fieldError("label", "");
+      fieldError("threshold", "");
+      if (!chosen) {
+        setMsg("Choose your place first: use your location or search for one.", "err");
+        $("place-search").focus();
         return;
       }
+      const label = $("label").value.trim();
+      const threshold = $("threshold").value === "" ? NaN : Number($("threshold").value);
+      let problem = null;
+      if (!label) { fieldError("label", "Give this place a name."); problem = "label"; }
+      if (!Number.isFinite(threshold) || threshold < 100 || threshold > 20000) {
+        fieldError("threshold", "Use a limit between 100 and 20,000 metres.");
+        problem = problem || "threshold";
+        event.target.querySelector("details.more").open = true; // show the advanced field for correction
+      }
+      if (problem) { setMsg("Fix the highlighted field to turn on alerts.", "err"); $(problem).focus(); return; }
 
+      const btn = $("save-btn");
       btn.disabled = true;
-      setMsg("Adding place…");
+      setMsg("Turning on alerts…");
+      const payload = { label, latitude: chosen.lat, longitude: chosen.lon, thresholdMeters: threshold };
       try {
         await api("/api/watches", { method: "POST", body: JSON.stringify(payload) });
-        event.target.reset();
+        setMsg(`Alerts are on for ${label}. The first forecast check runs within 15 minutes.`, "ok");
+        chosen = null;
+        renderChosen();
         $("threshold").value = "1000";
-        setMsg("Added. Its first forecast check runs within 15 minutes.", "ok");
+        $("place-search").value = "";
         await loadWatches();
       } catch (err) {
         setMsg(err.message, "err");
         if (err.needsKey) revealKeyField();
-      } finally {
-        btn.disabled = false;
+        btn.disabled = !chosen;
       }
     });
 
-    $("locate-btn").addEventListener("click", () => {
-      if (!navigator.geolocation) { setMsg("This browser can't share its location. Enter coordinates instead.", "err"); return; }
-      setMsg("Finding your location…");
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          $("latitude").value = pos.coords.latitude.toFixed(4);
-          $("longitude").value = pos.coords.longitude.toFixed(4);
-          fieldError($("latitude"), "lat-err", "");
-          fieldError($("longitude"), "lon-err", "");
-          setMsg("Location filled in. Name the place, then add it.", "ok");
-          $("label").focus();
-        },
-        () => setMsg("Location permission was refused. Enter coordinates instead.", "err"),
-        { timeout: 10000 }
-      );
+    $("locate-btn").addEventListener("click", locateMe);
+    $("hero-locate").addEventListener("click", () => {
+      locateMe();
+      document.getElementById("setup").scrollIntoView({ behavior: "smooth", block: "start" });
     });
-
     $("refresh-btn").addEventListener("click", loadWatches);
     $("banner-retry").addEventListener("click", loadWatches);
+
+    renderChosen();
     loadWatches();
     setInterval(loadWatches, REFRESH_MS);
   </script>

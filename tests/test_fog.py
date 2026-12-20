@@ -245,5 +245,40 @@ class ApiHandlerTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/nope")["statusCode"], 404)
 
 
+class SeverityAndWindowTests(unittest.TestCase):
+    NOW = datetime(2026, 12, 20, 2, 30, tzinfo=timezone.utc)
+
+    def test_severity_bands_follow_published_thresholds(self):
+        self.assertIsNone(fog.severity_for(None))
+        self.assertEqual(fog.severity_for(399.9), fog.SEVERITY_DENSE)
+        self.assertEqual(fog.severity_for(400), fog.SEVERITY_REDUCED)
+        self.assertEqual(fog.severity_for(999.9), fog.SEVERITY_REDUCED)
+        self.assertEqual(fog.severity_for(1000), fog.SEVERITY_CLEAR)
+        self.assertEqual(fog.DEFAULT_THRESHOLD_M, 1000)
+
+    def test_risk_window_is_first_consecutive_run_below_limit(self):
+        times = [f"2026-12-20T{h:02d}:00" for h in range(2, 9)]
+        values = [9000.0, 700.0, 300.0, 9000.0, 500.0, 500.0, 500.0]
+        window = fog.risk_window(times, values, self.NOW, 1000)
+        self.assertEqual(window, {"start": "2026-12-20T03:00", "end": "2026-12-20T04:00", "lowestM": 300.0})
+
+    def test_risk_window_is_none_when_clear_or_missing(self):
+        times = ["2026-12-20T02:00", "2026-12-20T03:00"]
+        self.assertIsNone(fog.risk_window(times, [5000.0, 6000.0], self.NOW, 1000))
+        self.assertIsNone(fog.risk_window(times, [None, None], self.NOW, 1000))
+
+    def test_gap_in_hours_ends_a_run(self):
+        times = ["2026-12-20T02:00", "2026-12-20T03:00", "2026-12-20T05:00"]
+        window = fog.risk_window(times, [300.0, 300.0, 300.0], self.NOW, 1000)
+        self.assertEqual(window["end"], "2026-12-20T03:00")
+
+    def test_fetch_requests_two_days_of_hourly_visibility(self):
+        fake = mock.MagicMock()
+        fake.__enter__.return_value.read.return_value = json.dumps({"hourly": {"time": [], "visibility": []}}).encode()
+        with mock.patch("fog.urllib.request.urlopen", return_value=fake) as opened:
+            fog.fetch_visibility(12.9, 77.6)
+        self.assertIn("forecast_days=2", opened.call_args[0][0].full_url)
+
+
 if __name__ == "__main__":
     unittest.main()

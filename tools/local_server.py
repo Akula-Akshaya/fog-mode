@@ -92,6 +92,8 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="Address to bind. Use 0.0.0.0 to reach the server from other devices on your network.")
     parser.add_argument("--check-once", action="store_true", help="Run one forecast check and exit")
     args = parser.parse_args()
 
@@ -99,8 +101,8 @@ def main() -> None:
         run_check_once()
         return
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print(f"Fog Watch running locally at http://127.0.0.1:{args.port}  (Ctrl+C to stop)")
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"Fog Watch running locally at http://{args.host}:{args.port}  (Ctrl+C to stop)")
     print("Admin key for local writes: value of ADMIN_KEY in tools/local_server.py")
     try:
         server.serve_forever()

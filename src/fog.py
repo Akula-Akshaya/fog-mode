@@ -16,8 +16,18 @@ from decimal import Decimal
 from typing import Any
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
-HORIZON_HOURS = 6
-DEFAULT_THRESHOLD_M = 1000
+HORIZON_HOURS = 6          # window used for alerts
+FORECAST_HOURS = 24        # window stored and shown on the dashboard
+FETCH_DAYS = 2             # enough hourly data to cover FORECAST_HOURS from any hour of the day
+# Visibility bands, chosen from published guidance (see docs/WEATHER_METRICS.md):
+#   under 1 km  = fog, the international definition used for aviation and public forecasts
+#   1/4 mile or less (about 400 m) = NWS "dense fog", which triggers a Dense Fog Advisory
+DENSE_FOG_M = 400
+REDUCED_VISIBILITY_M = 1000
+SEVERITY_DENSE = "dense"
+SEVERITY_REDUCED = "reduced"
+SEVERITY_CLEAR = "clear"
+DEFAULT_THRESHOLD_M = REDUCED_VISIBILITY_M
 MIN_THRESHOLD_M = 100
 MAX_THRESHOLD_M = 20000
 MAX_LABEL_LENGTH = 60
@@ -124,6 +134,54 @@ def assess_visibility(
     }
 
 
+def severity_for(visibility_m: float | None) -> str | None:
+    """Plain severity band for one visibility value. None when there is no value."""
+    if visibility_m is None:
+        return None
+    if visibility_m < DENSE_FOG_M:
+        return SEVERITY_DENSE
+    if visibility_m < REDUCED_VISIBILITY_M:
+        return SEVERITY_REDUCED
+    return SEVERITY_CLEAR
+
+
+def risk_window(
+    times: list[str],
+    visibility_m: list[float | None],
+    now_utc: datetime,
+    threshold_m: float,
+    horizon_hours: int = HORIZON_HOURS,
+) -> dict[str, Any] | None:
+    """The first run of consecutive hours below the alert limit inside the horizon.
+
+    Returns {"start", "end", "lowestM"} with inclusive hour strings, or None when
+    no hour in the horizon is below the limit. Gaps in the data end a run.
+    """
+    if now_utc.tzinfo is not None:
+        now_utc = now_utc.astimezone(timezone.utc).replace(tzinfo=None)
+    window_start = now_utc.replace(minute=0, second=0, microsecond=0)
+    window_end = now_utc + timedelta(hours=horizon_hours)
+    run: list[tuple[datetime, float]] = []
+    previous: datetime | None = None
+    for raw_time, value in zip(times, visibility_m):
+        hour = datetime.fromisoformat(raw_time)
+        if not window_start <= hour < window_end:
+            continue
+        consecutive = previous is not None and hour - previous == timedelta(hours=1)
+        if value is not None and value < threshold_m and (not run or consecutive):
+            run.append((hour, float(value)))
+        elif run:
+            break
+        previous = hour
+    if not run:
+        return None
+    return {
+        "start": run[0][0].strftime("%Y-%m-%dT%H:%M"),
+        "end": run[-1][0].strftime("%Y-%m-%dT%H:%M"),
+        "lowestM": round(min(v for _, v in run), 1),
+    }
+
+
 def build_timeline(
     times: list[str],
     visibility_m: list[float | None],
@@ -152,7 +210,7 @@ def fetch_visibility(latitude: float, longitude: float) -> tuple[list[str], list
             "latitude": latitude,
             "longitude": longitude,
             "hourly": "visibility",
-            "forecast_days": 1,
+            "forecast_days": FETCH_DAYS,
             "timezone": "UTC",
         }
     )

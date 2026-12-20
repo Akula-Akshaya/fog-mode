@@ -75,7 +75,7 @@ def _scan_all(table) -> list[dict[str, Any]]:
 # page cannot be used to map where people's places are. routeId is kept so the
 # page can address a delete; delete still needs the admin key.
 PUBLIC_WATCH_FIELDS = {
-    "routeId", "label", "status", "atRisk", "worstVisibilityM", "worstAt",
+    "routeId", "label", "status", "severity", "atRisk", "worstVisibilityM", "worstAt",
     "forecast", "checkedAt", "createdAt", "thresholdMeters",
 }
 # Internal bookkeeping that is never returned to anyone.

@@ -68,21 +68,57 @@ def _is_conditional_failure(exc: Exception) -> bool:
     return getattr(exc, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException"
 
 
-def alert_text(label: str, at_risk: bool, worst_m: float | None, worst_at: str | None) -> tuple[str, str]:
-    """Build the SNS subject and body. Wording describes a forecast, not an observation."""
+_SEVERITY_WORDS = {
+    fog.SEVERITY_DENSE: "dense fog, under 400 m",
+    fog.SEVERITY_REDUCED: "reduced visibility, under 1 km",
+}
+
+
+def alert_text(
+    label: str,
+    at_risk: bool,
+    worst_m: float | None,
+    worst_at: str | None,
+    severity: str | None = None,
+    window: dict[str, Any] | None = None,
+    checked_at: str | None = None,
+) -> tuple[str, str]:
+    """Build the SNS subject and body in plain language.
+
+    Every time is UTC because the checker does not know the place's time zone.
+    The text describes a forecast, not an observation, and makes no promise about safety.
+    """
+    checked = f"Forecast updated {checked_at[:16].replace('T', ' ')} UTC.\n" if checked_at else ""
     if at_risk:
-        subject = f"Fog Watch: fog risk forecast near {label}"
+        subject = f"Fog Watch: fog may affect travel near {label}"
+        when = (
+            f"between {window['start'][11:16]} and {window['end'][11:16]} UTC"
+            if window and window["start"] != window["end"]
+            else f"around {window['start'][11:16]} UTC" if window else f"around {worst_at} UTC"
+        )
+        if severity in _SEVERITY_WORDS:
+            opening = f"Fog may affect travel near {label} {when}."
+            kind = _SEVERITY_WORDS[severity]
+        else:
+            # Above 1 km: the owner's own alert limit is higher than the fog level.
+            opening = f"Visibility near {label} is forecast below your alert limit {when}."
+            kind = "above the 1 km fog level, so fog is not expected"
+        subject = subject if severity in _SEVERITY_WORDS else f"Fog Watch: visibility below your limit near {label}"
         body = (
-            f"The visibility forecast for {label} drops to about {worst_m:.0f} m around "
-            f"{worst_at} UTC, below your alert limit.\n"
-            "This is a forecast, not an observation. Consider leaving earlier or checking "
-            "conditions before you travel."
+            f"{opening}\n"
+            f"Severity: {kind}. Lowest forecast visibility is about {worst_m:.0f} m.\n"
+            "Why: the forecast visibility drops below your alert limit for these hours.\n"
+            f"{checked}"
+            "This is a forecast, not an observation, so conditions can change. "
+            "Leave with extra time or check conditions before you travel."
         )
     else:
-        subject = f"Fog Watch: fog risk cleared near {label}"
+        subject = f"Fog Watch: fog alert cleared near {label}"
         body = (
-            f"The visibility forecast for {label} is now above your alert limit for the "
-            "next six hours. This is a forecast, not an observation."
+            f"Visibility conditions are improving near {label}. The forecast is now above "
+            "your alert limit for the next six hours.\n"
+            f"{checked}"
+            "This is a forecast, not an observation."
         )
     return subject[:100], body
 
@@ -174,7 +210,7 @@ def _process(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any], 
             "time": point["time"],
             "visibilityM": Decimal(str(point["visibilityM"])) if point["visibilityM"] is not None else None,
         }
-        for point in fog.build_timeline(times, visibility, naive_now)
+        for point in fog.build_timeline(times, visibility, naive_now, horizon_hours=fog.FORECAST_HOURS)
     ]
     summary["checked"] += 1
 
@@ -191,25 +227,33 @@ def _process(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any], 
 
     was_at_risk = bool(item.get("atRisk", False))
     worst = result["worstVisibilityM"]
+    window = fog.risk_window(times, visibility, naive_now, threshold)
+    severity = fog.severity_for(worst)
     values: dict[str, Any] = {
         ":status": result["status"],
         ":risk": result["atRisk"],
         ":worst": Decimal(str(worst)) if worst is not None else None,
         ":worstAt": result["worstAt"],
+        ":severity": severity,
         ":forecast": forecast,
         ":checked": now_iso,
     }
     base = (
         "SET #s = :status, atRisk = :risk, worstVisibilityM = :worst, worstAt = :worstAt, "
-        "forecast = :forecast, checkedAt = :checked"
+        "severity = :severity, forecast = :forecast, checkedAt = :checked"
     )
 
     if result["atRisk"] == was_at_risk:
+        # Same state as last run: update the data but send nothing, so an ongoing
+        # event (including a change from reduced to dense) is not re-announced.
         _write(table, route_id, owner, base + " REMOVE lockOwner, lockUntil", values, {"#s": "status"})
         return
 
     # State changed: store the state and the alert together, then send it.
-    subject, body = alert_text(label, result["atRisk"], worst, result["worstAt"])
+    subject, body = alert_text(
+        label, result["atRisk"], worst, result["worstAt"],
+        severity=severity, window=window, checked_at=now_iso,
+    )
     alert = {"subject": subject, "body": body}
     _write(table, route_id, owner, base + ", pendingAlert = :alert", {**values, ":alert": alert}, {"#s": "status"})
     if _publish(sns, topic_arn, route_id, alert):
