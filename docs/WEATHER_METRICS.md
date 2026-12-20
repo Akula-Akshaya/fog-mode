@@ -10,6 +10,10 @@ Fog Watch uses one forecast variable. Everything else on the page is derived fro
 | Forecast hours | same API, `timezone=UTC`, `forecast_days=2` | Hourly steps, stored as UTC strings | Local clock time. The browser converts them to the viewer's time zone |
 | `checkedAt` | Fog Watch checker | When the checker last stored a forecast for the place | When the model last ran |
 
+Place search and names use OpenStreetMap's Nominatim service (free, no key) through the browser. Search finds neighbourhoods, suburbs, roads and cities, and each result carries exact coordinates. Nominatim's usage policy allows about one request per second; the page waits half a second after typing and caches repeat queries.
+
+Precision: the place's coordinates are exact, but the forecast value is a model value for the surrounding area. Two points a few hundred metres apart in the same neighbourhood usually get the same forecast. The exact coordinates let Fog Watch pick the right area; they do not make the forecast street-level.
+
 Current observed conditions are not used anywhere. Open-Meteo's forecast endpoint is queried only for hourly visibility, and the page says that everything it shows is a forecast.
 
 Grid resolution: the forecast describes a wide area around the point. The page says this in the "Source" line of Weather details. The exact grid size depends on which model Open-Meteo selects, and I did not verify it for this product, so the docs do not quote a number.

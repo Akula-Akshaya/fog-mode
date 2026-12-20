@@ -178,6 +178,8 @@
       padding: 12px 14px; min-height: 44px; cursor: pointer;
     }
     .results button:hover { background: rgba(255,255,255,.08); border-color: var(--line-strong); }
+    .results .res-name { display: block; font-weight: 600; color: var(--text); }
+    .results .res-sub { display: block; font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
     .search-msg { font-size: var(--fs-xs); color: var(--muted); min-height: 0; margin-top: 8px; }
     .search-msg:empty { display: none; }
 
@@ -397,8 +399,9 @@
           <div class="or">or</div>
 
           <label class="field" for="place-search">
-            <span>Search for a city or area</span>
-            <input id="place-search" type="search" autocomplete="off" placeholder="e.g. Koramangala, Bengaluru" aria-describedby="search-msg">
+            <span>Search for a neighbourhood, area, road or city</span>
+            <input id="place-search" type="search" autocomplete="off" placeholder="e.g. Karmanghat, Hyderabad" aria-describedby="search-msg search-help">
+            <small id="search-help">Type at least three letters. Results come from OpenStreetMap.</small>
           </label>
           <p class="search-msg" id="search-msg" role="status"></p>
           <ul class="results" id="search-results" aria-label="Search results"></ul>
@@ -1035,48 +1038,82 @@
       });
     }
 
-    /* Search (Open-Meteo geocoding: free, no key) */
+    /* Search: OpenStreetMap Nominatim (free, no key). It finds neighbourhoods,
+       suburbs, roads and cities, with exact coordinates for each result.
+       Usage policy: at most one request per second, so typing is debounced
+       and repeated queries are answered from a cache. */
     let searchTimer = null;
     let searchController = null;
+    const SEARCH_CACHE = new Map();
     $("place-search").addEventListener("input", (event) => {
       clearTimeout(searchTimer);
       const q = event.target.value.trim();
-      if (q.length < 2) { clearResults(); return; }
-      searchTimer = setTimeout(() => runSearch(q), 350);
+      if (q.length < 3) { clearResults(); return; }
+      searchTimer = setTimeout(() => runSearch(q), 500);
     });
+
+    // Short name for a result, such as "Karmanghat, Hyderabad".
+    function placeName(r) {
+      const a = r.address || {};
+      const first = r.name || a.suburb || a.neighbourhood || a.road || (r.display_name || "").split(",")[0];
+      const city = a.city || a.town || a.village || a.municipality || a.county || a.state_district || a.state || "";
+      return [...new Set([first, city].filter(Boolean))].join(", ");
+    }
+    function placeKind(r) {
+      const t = r.addresstype || r.type || "";
+      if (["suburb", "neighbourhood", "quarter", "residential", "city_district", "locality", "hamlet"].includes(t)) return "Area";
+      if (["city", "town", "village", "municipality"].includes(t)) return "City or town";
+      if (["state", "region", "province", "county", "district", "state_district"].includes(t)) return "Region";
+      if (r.class === "highway" || ["road", "street", "highway"].includes(t)) return "Road";
+      return "Place";
+    }
 
     function clearResults() {
       $("search-results").textContent = "";
       $("search-msg").textContent = "";
     }
 
+    function showSearchResults(data) {
+      const list = $("search-results");
+      list.textContent = "";
+      const results = (data || []).filter((r) => Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lon)));
+      if (!results.length) {
+        $("search-msg").textContent = "No matches. Try the area name with the city, such as \"Karmanghat, Hyderabad\", or use your current location.";
+        return;
+      }
+      $("search-msg").textContent = "Pick the closest match:";
+      for (const r of results) {
+        const subtitle = (r.display_name || "").split(",").slice(1).join(",").trim().slice(0, 90);
+        const button = el("button", { type: "button", "aria-label": `${placeName(r)}, ${placeKind(r)}, ${subtitle}` },
+          el("span", { class: "res-name", text: placeName(r) }),
+          el("span", { class: "res-sub", text: `${placeKind(r)} · ${subtitle}` }));
+        button.addEventListener("click", () => selectPlace({
+          name: placeName(r),
+          lat: Number(Number(r.lat).toFixed(4)),
+          lon: Number(Number(r.lon).toFixed(4)),
+        }));
+        list.append(el("li", {}, button));
+      }
+    }
+
     async function runSearch(q) {
+      const key = q.toLowerCase();
+      if (SEARCH_CACHE.has(key)) { showSearchResults(SEARCH_CACHE.get(key)); return; }
       if (searchController) searchController.abort();
       searchController = new AbortController();
       $("search-msg").textContent = "Searching…";
       $("search-results").textContent = "";
       try {
-        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`;
-        const res = await fetch(url, { signal: searchController.signal });
+        const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&dedupe=1&limit=8&accept-language=en&q=" + encodeURIComponent(q);
+        const res = await fetch(url, { signal: searchController.signal, headers: { Accept: "application/json" } });
         if (!res.ok) throw new Error(`search ${res.status}`);
         const data = await res.json();
-        const results = data.results || [];
-        if (!results.length) {
-          $("search-msg").textContent = "No places found. Try a nearby larger city, or use your current location.";
-          return;
-        }
-        $("search-msg").textContent = "Pick the closest match:";
-        const list = $("search-results");
-        for (const r of results) {
-          const label = [r.name, r.admin1, r.country].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
-          const button = el("button", { type: "button", text: label });
-          button.addEventListener("click", () => selectPlace({ name: r.name + (r.admin1 ? `, ${r.admin1}` : ""), lat: Number(r.latitude.toFixed(4)), lon: Number(r.longitude.toFixed(4)) }));
-          list.append(el("li", {}, button));
-        }
+        SEARCH_CACHE.set(key, data);
+        showSearchResults(data);
       } catch (err) {
         if (err.name === "AbortError") return;
         devLog("search failed:", err.message);
-        $("search-msg").textContent = "Search is unavailable right now. Try again, or use your current location.";
+        $("search-msg").textContent = "Search is unavailable right now. Try again in a moment, or use your current location.";
       }
     }
 

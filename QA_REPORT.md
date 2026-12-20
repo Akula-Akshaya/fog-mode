@@ -133,6 +133,24 @@ Folder `qa/screenshots/` (desktop captures are 1440 px wide; mobile captures use
 
 Not captured: Weather details open, and the location message states. The pane screenshot showed Weather details working; the headless capture can't open a details element.
 
+## 9a. Search update: neighbourhoods and exact coordinates
+
+The first search used Open-Meteo's geocoding, which only lists cities and larger places. "Karmanghat" returned nothing.
+
+Change: search now uses OpenStreetMap Nominatim (free, no key), which lists neighbourhoods, suburbs, roads and cities, each with exact coordinates.
+
+Bug found while testing: results from the cache were appended to the previous list, so the first click could pick the wrong place. Fixed: the list is cleared first.
+
+Checks (browser pane, real responses):
+- "Karmanghat" → "Karmanghat, Hyderabad" (Area). Picked coordinates 17.341, 78.533, matching the service.
+- "Koramangala" → Bengaluru area first, then roads and other places with the same name.
+- "Banjara Hills" → Hyderabad and Coimbatore results, labelled by region.
+- Save with the local key → "Alerts are on for Karmanghat, Hyderabad"; a forecast check stored 25 hourly values.
+
+Limitation: the coordinates are exact, but the forecast is a model value for a wider area. Nearby points in one neighbourhood usually share a forecast.
+
+Nominatim policy: at most one request a second. The page waits half a second after typing and caches results. Heavy public use would need a self-hosted or commercial geocoder.
+
 ## 10. Commands run
 
 ```powershell

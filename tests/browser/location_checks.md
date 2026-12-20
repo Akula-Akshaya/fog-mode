@@ -40,14 +40,20 @@ window.fetch = realFetch;
 // Expected: the place is "Current location" and the warning says it can be renamed.
 ```
 
-## Search
+## Search (OpenStreetMap Nominatim)
 
 ```js
 const search = document.getElementById("place-search");
-search.value = "Pune"; search.dispatchEvent(new Event("input", { bubbles: true })); await wait(2500);
-[...document.querySelectorAll("#search-results button")].map((b) => b.textContent);
-// Expected: a list of matches. Clicking one fills in the place and its name.
+const run = async (q) => { search.value = q; search.dispatchEvent(new Event("input", { bubbles: true })); await wait(3000); return [...document.querySelectorAll("#search-results button")].map((b) => b.innerText.split("\n")[0]); };
+await run("Banjara Hills");
+const karmanghat = await run("Karmanghat");
+document.querySelector("#search-results button").click(); await wait(300);
+({ karmanghat, chosenLat: chosen.lat, chosenLon: chosen.lon });
+// Expected: "Karmanghat, Hyderabad" is listed (no stale Banjara Hills results),
+// and the coordinates are 17.341 and 78.533.
 ```
+
+The page must be opened from `http://127.0.0.1:8080/`. A `file://` copy cannot reach the search service.
 
 ## Insecure page
 
