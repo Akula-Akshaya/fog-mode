@@ -99,6 +99,7 @@
     .actions { display: flex; gap: 8px; margin-top: 12px; }
 
     /* States */
+    .stale { margin-top: 12px; padding: 8px 12px; border-radius: 10px; font-size: 13px; color: var(--warn); background: rgba(251, 191, 36, .1); border: 1px solid rgba(251, 191, 36, .35); }
     .empty { text-align: center; color: var(--muted); padding: 36px 18px; border: 1px dashed var(--line); border-radius: var(--radius); }
     .empty strong { display: block; color: var(--text); font-size: 16px; margin-bottom: 4px; }
     .skeleton { height: 150px; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; border: 1px solid var(--line); }
@@ -340,7 +341,15 @@
       del.addEventListener("click", () => removeWatch(w.routeId, del, w.label));
       actions.appendChild(del);
 
-      card.append(head, chart, legend, actions);
+      if (w.checkedAt && w.isStale) {
+        const stale = document.createElement("div");
+        stale.className = "stale";
+        stale.setAttribute("role", "note");
+        stale.textContent = `Forecast is ${Math.round(w.forecastAgeMinutes / 60 * 10) / 10} h old, so it may be out of date. The checker may be failing for this location.`;
+        card.append(head, stale, chart, legend, actions);
+      } else {
+        card.append(head, chart, legend, actions);
+      }
       return card;
     }
 

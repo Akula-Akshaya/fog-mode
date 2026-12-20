@@ -72,7 +72,12 @@ def _scan_all(table) -> list[dict[str, Any]]:
 
 
 def _list_watches() -> dict[str, Any]:
-    items = [fog.to_json_safe(item) for item in _scan_all(get_table())]
+    now = datetime.now(timezone.utc)
+    items = []
+    for raw in _scan_all(get_table()):
+        item = fog.to_json_safe(raw)
+        item.update(fog.forecast_age(item.get("checkedAt"), now))
+        items.append(item)
     items.sort(key=lambda item: item.get("createdAt", ""))
     return _json(200, {"watches": items})
 

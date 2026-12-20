@@ -18,7 +18,6 @@ overwritten. Each watch point is isolated: one failure does not stop the run.
 
 from __future__ import annotations
 
-import logging
 import os
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -27,9 +26,7 @@ from typing import Any, Callable
 import boto3
 
 import fog
-
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+from log import log_event
 
 _dynamodb = None
 _sns = None
@@ -77,9 +74,10 @@ def deliver_pending(table, sns, topic_arn: str, route_id: str, pending: dict[str
     """Publish a stored alert and clear it only after SNS accepts it."""
     try:
         sns.publish(TopicArn=topic_arn, Subject=pending["subject"], Message=pending["body"])
-    except Exception:  # noqa: BLE001 - keep the alert stored for the next run
-        logger.exception("SNS publish failed for %s; alert kept for retry", route_id)
+    except Exception as exc:  # noqa: BLE001 - keep the alert stored for the next run
+        log_event("alert_send_failed", level="ERROR", routeId=route_id, error=repr(exc))
         return False
+    log_event("alert_sent", routeId=route_id, subject=pending["subject"])
     table.update_item(
         Key={"routeId": route_id},
         UpdateExpression="SET lastAlertAt = :sent REMOVE pendingAlert",
@@ -94,8 +92,8 @@ def _evaluate(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any],
     threshold = float(item.get("thresholdMeters", fog.DEFAULT_THRESHOLD_M))
     try:
         times, visibility = fetch(float(item["latitude"]), float(item["longitude"]))
-    except Exception:  # noqa: BLE001 - keep the previous state; try again next run
-        logger.exception("Could not fetch visibility for %s", route_id)
+    except Exception as exc:  # noqa: BLE001 - keep the previous state; try again next run
+        log_event("forecast_fetch_failed", level="ERROR", routeId=route_id, error=repr(exc))
         summary["fetchFailed"] += 1
         return
 
@@ -122,7 +120,7 @@ def _evaluate(table, sns, topic_arn: str, fetch: Callable, item: dict[str, Any],
                 ":checked": now.isoformat(),
             },
         )
-        logger.warning("No visibility data for %s", route_id)
+        log_event("no_forecast_data", level="WARNING", routeId=route_id)
         return
 
     was_at_risk = bool(item.get("atRisk", False))
@@ -173,8 +171,8 @@ def run_check(table, sns, topic_arn: str, fetch: Callable, now: datetime) -> dic
         summary["retried"] += 1
         try:
             delivered = deliver_pending(table, sns, topic_arn, item["routeId"], item["pendingAlert"], now)
-        except Exception:  # noqa: BLE001 - e.g. DynamoDB error while clearing
-            logger.exception("Could not process pending alert for %s", item["routeId"])
+        except Exception as exc:  # noqa: BLE001 - e.g. DynamoDB error while clearing
+            log_event("pending_alert_error", level="ERROR", routeId=item["routeId"], error=repr(exc))
             summary["errors"] += 1
             blocked.add(item["routeId"])
             continue
@@ -190,8 +188,8 @@ def run_check(table, sns, topic_arn: str, fetch: Callable, now: datetime) -> dic
             continue
         try:
             _evaluate(table, sns, topic_arn, fetch, item, now, summary)
-        except Exception:  # noqa: BLE001
-            logger.exception("Could not evaluate %s", item.get("routeId"))
+        except Exception as exc:  # noqa: BLE001
+            log_event("watch_point_error", level="ERROR", routeId=item.get("routeId"), error=repr(exc))
             summary["errors"] += 1
 
     return summary
@@ -200,5 +198,5 @@ def run_check(table, sns, topic_arn: str, fetch: Callable, now: datetime) -> dic
 def handler(event: dict[str, Any], context: Any) -> dict[str, int]:
     table, sns = _clients()
     summary = run_check(table, sns, os.environ["TOPIC_ARN"], fog.fetch_visibility, datetime.now(timezone.utc))
-    logger.info("Fog check complete: %s", summary)
+    log_event("check_complete", **summary)
     return summary

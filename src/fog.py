@@ -23,6 +23,7 @@ MAX_THRESHOLD_M = 20000
 MAX_LABEL_LENGTH = 60
 MAX_WATCHES = 20
 HTTP_TIMEOUT_SECONDS = 5
+STALE_AFTER_MINUTES = 45
 STATUS_RISK = "risk"
 STATUS_CLEAR = "clear"
 STATUS_NO_DATA = "no_data"
@@ -168,6 +169,22 @@ def fetch_visibility(latitude: float, longitude: float) -> tuple[list[str], list
         # Malformed or partial response: pad so downstream logic sees "no data", not a crash.
         values = (values + [None] * len(times))[: len(times)]
     return times, values
+
+
+def forecast_age(checked_at: str | None, now_utc: datetime) -> dict[str, Any]:
+    """Describe how old the last forecast check is, for display and stale-data warnings.
+
+    The checker runs every 15 minutes, so a check older than STALE_AFTER_MINUTES
+    means the checker has probably stopped or is failing for this location.
+    """
+    if not checked_at:
+        return {"forecastAgeMinutes": None, "isStale": True}
+    checked = datetime.fromisoformat(checked_at)
+    if checked.tzinfo is None:
+        checked = checked.replace(tzinfo=timezone.utc)
+    now = now_utc if now_utc.tzinfo is not None else now_utc.replace(tzinfo=timezone.utc)
+    age_minutes = max(0, int((now - checked).total_seconds() // 60))
+    return {"forecastAgeMinutes": age_minutes, "isStale": age_minutes > STALE_AFTER_MINUTES}
 
 
 def new_watch_item(data: dict[str, Any], created_at: str) -> dict[str, Any]:
