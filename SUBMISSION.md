@@ -12,7 +12,7 @@ Source: the [official Winter Hacks page](https://www.wemakedevs.org/aws/winter) 
 | Uses AWS open-source tools or AWS services | Designed in code, **not deployed** | AWS SAM CLI (validate and build) and Lambda, API Gateway, DynamoDB, EventBridge, SNS in `template.yaml` |
 | Public repository | Done | https://github.com/Akula-Akshaya/fog-mode |
 | Writeup (problem, build, where AWS fits) | Done | [WRITEUP.md](WRITEUP.md) |
-| Demo video, under 3 minutes, on YouTube | **v2 uploaded as Unlisted: https://youtu.be/Rv01Xa7SD5c** (about 2:23), matching the current 62-test build. It was still processing and running YouTube's checks when uploaded, so confirm the copyright status before pasting the link. The earlier Unlisted upload (https://youtu.be/OeiYRqp_XUE, titled "winter commute") shows 34 tests and an older UI and should not be submitted. Local copy: [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4) | Earlier render kept as [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4) |
+| Demo video, under 3 minutes, on YouTube | **v2 uploaded as Unlisted: https://youtu.be/Rv01Xa7SD5c** (about 2:23), matching the current 62-test build. It was still processing and running YouTube's checks when uploaded, so confirm the copyright status before pasting the link. The earlier upload (https://youtu.be/OeiYRqp_XUE, titled "winter commute") is now **Private**, so it is not reachable by link. It showed 34 tests and an older UI and should not be submitted. Local copy: [`demo-video/FogWatch-demo-v2.mp4`](demo-video/FogWatch-demo-v2.mp4) | Earlier render kept as [`demo-video/FogWatch-demo.mp4`](demo-video/FogWatch-demo.mp4) |
 | AI tools listed in the writeup | Done | Claude (Anthropic) through Claude Code, in [WRITEUP.md](WRITEUP.md) |
 | Submit through the event form before the deadline | **Team action** | Form link on the event page |
 
@@ -52,7 +52,7 @@ Results from the latest run, on the current code:
 ## Final steps for the team
 
 1. Check the YouTube copyright status of https://youtu.be/Rv01Xa7SD5c once processing finishes, and paste that link into the form.
-2. Decide what to do with the old Unlisted video (https://youtu.be/OeiYRqp_XUE). It is still live and says "winter commute". Deleting or changing it is the owner's call.
+2. The old video (https://youtu.be/OeiYRqp_XUE) is Private. Delete it if the team no longer needs it.
 3. Complete the Builder Center student verification.
 4. Submit the form, with the repo link, the writeup, and the video link, before midnight IST.
 5. If the AWS account is activated later, follow [DEPLOYMENT.md](DEPLOYMENT.md): deploy, test the live API and the SNS email, then update this checklist.

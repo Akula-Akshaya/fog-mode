@@ -51,4 +51,4 @@ The script builds the slides from `demo-video/frames` (`v2_desktop.png`, `v2_mob
 
 v2 is uploaded as **Unlisted**: https://youtu.be/Rv01Xa7SD5c. Title: "Fog Watch: visibility forecasts for places you leave from (AWS Winter Hacks demo)". Audience: not made for kids. The description states that the demo is a local run and the stack is not deployed.
 
-The earlier upload, https://youtu.be/OeiYRqp_XUE, is still Unlisted with its older "winter commute" title. It shows 34 tests and should not be linked from the submission.
+The earlier upload, https://youtu.be/OeiYRqp_XUE, was set to Private, so its older "winter commute" title is no longer public. It shows 34 tests and should not be linked from the submission.
